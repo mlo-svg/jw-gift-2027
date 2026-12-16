@@ -577,18 +577,39 @@
 
                     <!-- 신청자 & 수령지 정보 -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs sm:text-sm">
-                        <div class="bg-zinc-50/70 p-4 rounded-xl border border-zinc-200/70 space-y-2">
-                            <p class="font-bold text-zinc-900 border-b border-zinc-200 pb-1.5 mb-2">신청자 정보</p>
-                            <p><span class="text-zinc-500 inline-block w-16">소속:</span> <span id="comp-hr-org" class="font-semibold text-zinc-800">-</span></p>
-                            <p><span class="text-zinc-500 inline-block w-16">이름/사번:</span> <span id="comp-hr-name" class="font-semibold text-zinc-800">-</span></p>
-                            <p><span class="text-zinc-500 inline-block w-16">연락처:</span> <span id="comp-hr-phone" class="font-semibold text-zinc-800">-</span></p>
+                        <div class="bg-zinc-50/70 p-4 rounded-xl border border-zinc-200/70 space-y-2.5">
+                            <p class="font-bold text-zinc-900 border-b border-zinc-200 pb-2 mb-2.5">신청자 정보</p>
+                            <div class="flex items-start">
+                                <span class="text-zinc-500 w-[74px] shrink-0">소속</span>
+                                <span id="comp-hr-org" class="font-semibold text-zinc-800 break-keep flex-1">-</span>
+                            </div>
+                            <div class="flex items-start">
+                                <span class="text-zinc-500 w-[74px] shrink-0">이름 / 사번</span>
+                                <span id="comp-hr-name" class="font-semibold text-zinc-800 flex-1">-</span>
+                            </div>
+                            <div class="flex items-start">
+                                <span class="text-zinc-500 w-[74px] shrink-0">연락처</span>
+                                <span id="comp-hr-phone" class="font-semibold text-zinc-800 flex-1">-</span>
+                            </div>
                         </div>
-                        <div class="bg-zinc-50/70 p-4 rounded-xl border border-zinc-200/70 space-y-2">
-                            <p class="font-bold text-zinc-900 border-b border-zinc-200 pb-1.5 mb-2">수령지 정보</p>
-                            <p><span class="text-zinc-500 inline-block w-16">수령자:</span> <span id="comp-deliv-name" class="font-semibold text-zinc-800">-</span></p>
-                            <p><span class="text-zinc-500 inline-block w-16">연락처:</span> <span id="comp-deliv-phone" class="font-semibold text-zinc-800">-</span></p>
-                            <p><span class="text-zinc-500 inline-block w-16">주소:</span> <span id="comp-deliv-addr" class="font-semibold text-zinc-800">-</span></p>
-                            <p><span class="text-zinc-500 inline-block w-16">메시지:</span> <span id="comp-deliv-msg" class="font-semibold text-zinc-700">-</span></p>
+                        <div class="bg-zinc-50/70 p-4 rounded-xl border border-zinc-200/70 space-y-2.5">
+                            <p class="font-bold text-zinc-900 border-b border-zinc-200 pb-2 mb-2.5">수령지 정보</p>
+                            <div class="flex items-start">
+                                <span class="text-zinc-500 w-[74px] shrink-0">수령자</span>
+                                <span id="comp-deliv-name" class="font-semibold text-zinc-800 flex-1">-</span>
+                            </div>
+                            <div class="flex items-start">
+                                <span class="text-zinc-500 w-[74px] shrink-0">연락처</span>
+                                <span id="comp-deliv-phone" class="font-semibold text-zinc-800 flex-1">-</span>
+                            </div>
+                            <div class="flex items-start">
+                                <span class="text-zinc-500 w-[74px] shrink-0">주소</span>
+                                <span id="comp-deliv-addr" class="font-semibold text-zinc-800 break-keep flex-1">-</span>
+                            </div>
+                            <div class="flex items-start">
+                                <span class="text-zinc-500 w-[74px] shrink-0">메시지</span>
+                                <span id="comp-deliv-msg" class="font-semibold text-zinc-700 break-keep flex-1">-</span>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -679,7 +700,7 @@
             </div>
 
             <!-- 필터 및 검색 바 -->
-            <div class="bg-white p-4 rounded-xl border border-zinc-200 shadow-xs flex flex-col md:flex-row justify-between gap-3">
+            <div class="bg-white p-4 rounded-xl border border-zinc-200 shadow-xs flex flex-col lg:flex-row justify-between gap-3">
                 <div class="flex flex-wrap gap-1.5" id="admin-filter-tabs">
                     <button onclick="setAdminFilter('ALL')" class="admin-filter-btn active px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-950 text-white">전체</button>
                     <button onclick="setAdminFilter('UNAPPLIED')" class="admin-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-600 hover:bg-zinc-200">미신청자만 보기</button>
@@ -688,34 +709,51 @@
                     <button onclick="setAdminFilter('배송중')" class="admin-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-600 hover:bg-zinc-200">배송중</button>
                     <button onclick="setAdminFilter('배송완료')" class="admin-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-600 hover:bg-zinc-200">배송완료</button>
                 </div>
-                <div class="relative w-full md:w-64">
-                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-zinc-400 text-xs">
-                        <i class="fa-solid fa-magnifying-glass"></i>
-                    </span>
-                    <input type="text" id="admin-search-input" oninput="renderAdminTable()" placeholder="이름, 사번, 부서 검색..." class="w-full pl-8 pr-3 py-1.5 bg-zinc-50 border border-zinc-200 rounded-lg text-xs focus:bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
+                <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full lg:w-auto">
+                    <select id="admin-page-size" onchange="changeAdminPageSize(this.value)" class="px-3 py-1.5 bg-zinc-50 border border-zinc-200 rounded-lg text-xs font-bold text-zinc-700 focus:bg-white focus:ring-2 focus:ring-zinc-900 outline-none shrink-0">
+                        <option value="20" selected>20개씩 보기</option>
+                        <option value="50">50개씩 보기</option>
+                        <option value="100">100개씩 보기</option>
+                    </select>
+                    <div class="relative flex-1 sm:w-60">
+                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-zinc-400 text-xs">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                        </span>
+                        <input type="text" id="admin-search-input" oninput="onAdminSearchInput()" placeholder="이름, 사번, 부서 검색..." class="w-full pl-8 pr-3 py-1.5 bg-zinc-50 border border-zinc-200 rounded-lg text-xs focus:bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
+                    </div>
                 </div>
             </div>
 
-            <!-- 신청 내역 데이터 테이블 -->
+            <!-- 신청 내역 데이터 테이블 (한 화면 맞춤 콤팩트 레이아웃) -->
             <div class="bg-white rounded-xl border border-zinc-200 shadow-xs overflow-hidden">
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left border-collapse whitespace-nowrap">
+                    <table class="w-full table-fixed text-left border-collapse">
                         <thead>
-                            <tr class="bg-zinc-50 border-b border-zinc-200 text-[11px] font-bold text-zinc-500 uppercase tracking-wider">
-                                <th class="py-3 px-4">상태</th>
-                                <th class="py-3 px-4">회사 / 부서 / 팀</th>
-                                <th class="py-3 px-4">이름 (사번)</th>
-                                <th class="py-3 px-4">연락처</th>
-                                <th class="py-3 px-4">선택 선물 옵션</th>
-                                <th class="py-3 px-4">수령자 / 주소지</th>
-                                <th class="py-3 px-4">택배사 / 송장번호</th>
-                                <th class="py-3 px-4 text-center">관리</th>
+                            <tr class="bg-zinc-50 border-b border-zinc-200 text-[11px] font-bold text-zinc-500 uppercase tracking-tight">
+                                <th class="py-2.5 px-2.5 w-[74px]">상태</th>
+                                <th class="py-2.5 px-2.5 w-[155px]">회사 / 부서 / 팀</th>
+                                <th class="py-2.5 px-2.5 w-[115px]">이름 (사번)</th>
+                                <th class="py-2.5 px-2.5 w-[108px]">연락처</th>
+                                <th class="py-2.5 px-2.5 w-[155px]">선택 선물 옵션</th>
+                                <th class="py-2.5 px-2.5 w-[215px]">수령자 / 주소지</th>
+                                <th class="py-2.5 px-2.5 w-[145px]">택배사 / 송장</th>
+                                <th class="py-2.5 px-2 w-[56px] text-center">관리</th>
                             </tr>
                         </thead>
-                        <tbody id="admin-table-body" class="divide-y divide-zinc-100 text-xs sm:text-sm">
+                        <tbody id="admin-table-body" class="divide-y divide-zinc-100 text-xs">
                             <!-- JS로 동적 렌더링 -->
                         </tbody>
                     </table>
+                </div>
+
+                <!-- 하단 페이지네이션 컨트롤 바 -->
+                <div class="px-4 py-3 bg-zinc-50 border-t border-zinc-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+                    <div id="admin-pagination-info" class="text-zinc-500 font-medium">
+                        총 <strong class="text-zinc-900">0</strong>명 중 0 - 0 표시
+                    </div>
+                    <div id="admin-pagination-controls" class="flex items-center gap-1">
+                        <!-- JS로 페이지 버튼 렌더링 -->
+                    </div>
                 </div>
             </div>
         </div>
@@ -1381,6 +1419,8 @@
         let selectedGiftId = null;
         let isEditingMode = null; // 'option' | 'delivery' | null
         let currentAdminFilter = 'ALL';
+        let adminCurrentPage = 1;
+        let adminPageSize = 20;
         let tempProdThumb = '';
         let tempProdDetail = '';
         let currentPostcodeTargetPrefix = 'deliv';
@@ -2302,6 +2342,7 @@
 
         function setAdminFilter(filter) {
             currentAdminFilter = filter;
+            adminCurrentPage = 1;
             document.querySelectorAll('.admin-filter-btn').forEach(btn => {
                 btn.className = 'admin-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-600 hover:bg-zinc-200';
             });
@@ -2311,8 +2352,26 @@
             renderAdminTable();
         }
 
+        function changeAdminPageSize(newSize) {
+            adminPageSize = Number(newSize) || 20;
+            adminCurrentPage = 1;
+            renderAdminTable();
+        }
+
+        function onAdminSearchInput() {
+            adminCurrentPage = 1;
+            renderAdminTable();
+        }
+
+        function goToAdminPage(page) {
+            adminCurrentPage = page;
+            renderAdminTable();
+        }
+
         function renderAdminTable() {
             const tbody = document.getElementById('admin-table-body');
+            const infoEl = document.getElementById('admin-pagination-info');
+            const controlsEl = document.getElementById('admin-pagination-controls');
             if (!tbody) return;
 
             const keyword = (document.getElementById('admin-search-input').value || '').trim().toLowerCase();
@@ -2328,12 +2387,72 @@
                 return true;
             });
 
-            if (filtered.length === 0) {
+            const totalCount = filtered.length;
+            const totalPages = Math.max(1, Math.ceil(totalCount / adminPageSize));
+            if (adminCurrentPage > totalPages) adminCurrentPage = totalPages;
+            if (adminCurrentPage < 1) adminCurrentPage = 1;
+
+            const startIdx = (adminCurrentPage - 1) * adminPageSize;
+            const endIdx = Math.min(startIdx + adminPageSize, totalCount);
+            const pageItems = filtered.slice(startIdx, endIdx);
+
+            if (infoEl) {
+                infoEl.innerHTML = totalCount > 0
+                    ? `총 <strong class="text-zinc-900">${totalCount.toLocaleString()}</strong>명 중 <strong class="text-zinc-900">${(startIdx + 1).toLocaleString()} - ${endIdx.toLocaleString()}</strong> 표시 (${adminCurrentPage}/${totalPages} 페이지)`
+                    : `총 <strong class="text-zinc-900">0</strong>명`;
+            }
+
+            if (controlsEl) {
+                if (totalCount === 0) {
+                    controlsEl.innerHTML = '';
+                } else {
+                    const maxButtons = 5;
+                    let startPage = Math.max(1, adminCurrentPage - Math.floor(maxButtons / 2));
+                    let endPage = Math.min(totalPages, startPage + maxButtons - 1);
+                    if (endPage - startPage + 1 < maxButtons) {
+                        startPage = Math.max(1, endPage - maxButtons + 1);
+                    }
+
+                    let btnsHtml = `
+                        <button type="button" onclick="goToAdminPage(1)" ${adminCurrentPage === 1 ? 'disabled' : ''}
+                            class="px-2 py-1 rounded border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 disabled:opacity-40 disabled:cursor-not-allowed font-bold" title="첫 페이지">
+                            &laquo;
+                        </button>
+                        <button type="button" onclick="goToAdminPage(${adminCurrentPage - 1})" ${adminCurrentPage === 1 ? 'disabled' : ''}
+                            class="px-2.5 py-1 rounded border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 disabled:opacity-40 disabled:cursor-not-allowed font-bold">
+                            이전
+                        </button>
+                    `;
+
+                    for (let p = startPage; p <= endPage; p++) {
+                        btnsHtml += `
+                            <button type="button" onclick="goToAdminPage(${p})"
+                                class="px-2.5 py-1 rounded border font-bold transition ${p === adminCurrentPage ? 'bg-zinc-950 text-white border-zinc-950' : 'bg-white text-zinc-700 border-zinc-200 hover:bg-zinc-100'}">
+                                ${p}
+                            </button>
+                        `;
+                    }
+
+                    btnsHtml += `
+                        <button type="button" onclick="goToAdminPage(${adminCurrentPage + 1})" ${adminCurrentPage === totalPages ? 'disabled' : ''}
+                            class="px-2.5 py-1 rounded border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 disabled:opacity-40 disabled:cursor-not-allowed font-bold">
+                            다음
+                        </button>
+                        <button type="button" onclick="goToAdminPage(${totalPages})" ${adminCurrentPage === totalPages ? 'disabled' : ''}
+                            class="px-2 py-1 rounded border border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-100 disabled:opacity-40 disabled:cursor-not-allowed font-bold" title="마지막 페이지">
+                            &raquo;
+                        </button>
+                    `;
+                    controlsEl.innerHTML = btnsHtml;
+                }
+            }
+
+            if (pageItems.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-zinc-400 text-xs">조건에 해당하는 내역이 없습니다.</td></tr>`;
                 return;
             }
 
-            tbody.innerHTML = filtered.map(emp => {
+            tbody.innerHTML = pageItems.map(emp => {
                 const prod = giftProducts.find(p => Number(p.id) === Number(emp.giftId));
                 const statusColors = {
                     '미신청': 'bg-rose-50 text-rose-600 border-rose-200',
@@ -2342,31 +2461,37 @@
                     '배송중': 'bg-indigo-50 text-indigo-700 border-indigo-200',
                     '배송완료': 'bg-emerald-50 text-emerald-700 border-emerald-200'
                 };
+                const orgText = `${emp.company} / ${emp.dept} / ${emp.team}`;
+                const fullAddrText = emp.applied ? `${emp.receiver} · [${emp.zipcode}] ${emp.addr1} ${emp.addr2}` : '-';
 
                 return `
                     <tr onclick="openAdminApplicantModal('${emp.empId}')" class="hover:bg-zinc-50 transition cursor-pointer">
-                        <td class="py-3.5 px-4">
-                            <span class="px-2 py-0.5 rounded border text-[11px] font-bold ${statusColors[emp.status] || 'bg-zinc-100 text-zinc-700'}">
+                        <td class="py-2.5 px-2.5 whitespace-nowrap">
+                            <span class="px-1.5 py-0.5 rounded border text-[11px] font-bold ${statusColors[emp.status] || 'bg-zinc-100 text-zinc-700'}">
                                 ${emp.status}
                             </span>
                         </td>
-                        <td class="py-3.5 px-4 text-xs text-zinc-600">${emp.company} / ${emp.dept} / ${emp.team}</td>
-                        <td class="py-3.5 px-4 font-bold text-zinc-950">
-                            <span class="underline decoration-zinc-300 hover:decoration-zinc-900">${emp.name}</span>
-                            <span class="text-zinc-400 font-normal text-xs ml-1">(${emp.empId})</span>
+                        <td class="py-2.5 px-2.5 text-[11px] text-zinc-600 truncate" title="${orgText}">
+                            ${orgText}
                         </td>
-                        <td class="py-3.5 px-4 text-xs text-zinc-600">${emp.phone}</td>
-                        <td class="py-3.5 px-4 text-xs font-semibold text-zinc-900">${prod ? prod.name : '-'}</td>
-                        <td class="py-3.5 px-4 text-xs text-zinc-600 max-w-xs truncate">
+                        <td class="py-2.5 px-2.5 font-bold text-zinc-950 truncate" title="${emp.name} (${emp.empId})">
+                            <span class="underline decoration-zinc-300 hover:decoration-zinc-900">${emp.name}</span>
+                            <span class="text-zinc-400 font-normal text-[11px]">(${emp.empId})</span>
+                        </td>
+                        <td class="py-2.5 px-2.5 text-[11px] text-zinc-600 whitespace-nowrap">${emp.phone}</td>
+                        <td class="py-2.5 px-2.5 text-[11px] font-semibold text-zinc-900 truncate" title="${prod ? prod.name : '-'}">
+                            ${prod ? prod.name : '-'}
+                        </td>
+                        <td class="py-2.5 px-2.5 text-[11px] text-zinc-600 truncate" title="${fullAddrText}">
                             ${emp.applied ? `<strong class="text-zinc-800">${emp.receiver}</strong> · [${emp.zipcode}] ${emp.addr1} ${emp.addr2}` : '-'}
                         </td>
-                        <td class="py-3.5 px-4 text-xs" onclick="event.stopPropagation()">
+                        <td class="py-2.5 px-2.5 text-[11px] truncate" onclick="event.stopPropagation()" title="${emp.trackingNo ? `${emp.courier} · ${emp.trackingNo}` : '-'}">
                             ${emp.trackingNo
-                                ? `<button type="button" onclick="openTrackingPopup('${emp.empId}')" class="text-[#0078ff] font-bold underline hover:text-blue-700">${emp.courier} · ${emp.trackingNo}</button>`
+                                ? `<button type="button" onclick="openTrackingPopup('${emp.empId}')" class="text-[#0078ff] font-bold underline hover:text-blue-700 truncate max-w-full">${emp.courier} · ${emp.trackingNo}</button>`
                                 : '<span class="text-zinc-400">-</span>'}
                         </td>
-                        <td class="py-3.5 px-4 text-center" onclick="event.stopPropagation()">
-                            <button type="button" onclick="openAdminApplicantModal('${emp.empId}')" class="px-2.5 py-1 rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-bold transition">
+                        <td class="py-2.5 px-2 text-center whitespace-nowrap" onclick="event.stopPropagation()">
+                            <button type="button" onclick="openAdminApplicantModal('${emp.empId}')" class="px-2 py-1 rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-[11px] font-bold transition">
                                 수정
                             </button>
                         </td>
@@ -2772,88 +2897,79 @@
             autoSyncTrackingStatuses(true);
             renderAdminDashboard();
             renderAdminProductList();
-            checkInitialRouteMode();
+            // 미리보기에서 관리자 페이지를 바로 확인할 수 있도록 관리자 인증 완료 상태로 진입
+            isAdminAuthenticated = true;
+            enterAdminUrlMode(false);
         });
     </script>
 
-    <!-- 클라우드 DB 실시간 동기화 모듈 -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    <!-- 구글 드라이브(스프레드시트 + Apps Script) 실시간 DB 연동 모듈 -->
+    <script>
+        /**
+         * ★ [중요 설정] 구글 스프레드시트 Apps Script 배포 후 발급받은 '웹 앱 URL'을 아래 따옴표 안에 붙여넣으세요!
+         * 예: const GOOGLE_SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbx.../exec';
+         */
+        const GOOGLE_SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbzpUYaLd_gJD0aA45FD9Rgaf_j1qnzH-XBFNbBSTOwa7VnI6caXpTGaOccmGmIOO16xHA/exec';
 
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'jw-gift-2027';
-        const rawConfig = typeof __firebase_config !== 'undefined' ? __firebase_config : null;
+        let isSheetSyncing = false;
 
-        let db = null;
-        let auth = null;
-        let currentCloudUser = null;
-        let isInitialSeedDone = false;
+        async function callGoogleSheetApi(method, payload = null) {
+            if (!GOOGLE_SHEET_API_URL) return null;
+            try {
+                if (method === 'GET') {
+                    const res = await fetch(`${GOOGLE_SHEET_API_URL}?t=${Date.now()}`, {
+                        method: 'GET',
+                        redirect: 'follow'
+                    });
+                    return await res.json();
+                } else {
+                    // Apps Script CORS 우회를 위해 text/plain으로 JSON 전송
+                    const res = await fetch(GOOGLE_SHEET_API_URL, {
+                        method: 'POST',
+                        redirect: 'follow',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify(payload)
+                    });
+                    return await res.json();
+                }
+            } catch (err) {
+                console.error('구글 스프레드시트 API 통신 오류:', err);
+                return null;
+            }
+        }
 
-        async function initCloudSync() {
-            if (!rawConfig) {
-                console.info('로컬/단독 실행 모드: 클라우드 설정이 감지되지 않아 인메모리 모드로 동작합니다.');
+        async function initGoogleSheetSync() {
+            if (!GOOGLE_SHEET_API_URL) {
+                console.info('구글 스프레드시트 웹 앱 URL 미입력 상태: 현재 로컬 메모리 모드로 동작합니다.');
                 return;
             }
 
-            try {
-                const firebaseConfig = typeof rawConfig === 'string' ? JSON.parse(rawConfig) : rawConfig;
-                const app = initializeApp(firebaseConfig);
-                db = getFirestore(app);
-                auth = getAuth(app);
+            isSheetSyncing = true;
+            const data = await callGoogleSheetApi('GET');
 
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
-                    currentCloudUser = cred.user;
+            if (data && data.status === 'success') {
+                // 시트가 완전히 비어있으면 초기 샘플 데이터 시드
+                if ((!data.employees || data.employees.length === 0) && (!data.products || data.products.length === 0)) {
+                    await callGoogleSheetApi('POST', {
+                        action: 'seedInitialData',
+                        employees: employeeDB,
+                        products: giftProducts
+                    });
                 } else {
-                    const cred = await signInAnonymously(auth);
-                    currentCloudUser = cred.user;
-                }
-
-                if (!currentCloudUser) return;
-
-                const empColRef = collection(db, 'artifacts', appId, 'public', 'data', 'employees');
-                const prodColRef = collection(db, 'artifacts', appId, 'public', 'data', 'products');
-
-                // 1) 선물 상품 실시간 구독
-                onSnapshot(prodColRef, async (snapshot) => {
-                    if (snapshot.empty && !isInitialSeedDone) {
-                        for (const p of giftProducts) {
-                            await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'products', String(p.id)), p);
-                        }
-                        return;
-                    }
-                    if (!snapshot.empty) {
-                        const loadedProducts = [];
-                        snapshot.forEach(d => loadedProducts.push(d.data()));
-                        loadedProducts.sort((a, b) => Number(a.id) - Number(b.id));
+                    if (Array.isArray(data.products) && data.products.length > 0) {
+                        data.products.sort((a, b) => Number(a.id) - Number(b.id));
                         giftProducts.length = 0;
-                        loadedProducts.forEach(item => giftProducts.push(item));
+                        data.products.forEach(p => giftProducts.push(p));
                         renderGiftCards();
                         renderAdminProductList();
                     }
-                }, (err) => {
-                    console.error('상품 실시간 동기화 오류:', err);
-                });
-
-                // 2) 임직원 신청 현황 실시간 구독
-                onSnapshot(empColRef, async (snapshot) => {
-                    if (snapshot.empty && !isInitialSeedDone) {
-                        isInitialSeedDone = true;
-                        for (const emp of employeeDB) {
-                            await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'employees', String(emp.empId)), emp);
-                        }
-                        return;
-                    }
-                    isInitialSeedDone = true;
-                    if (!snapshot.empty) {
-                        const loadedEmployees = [];
-                        snapshot.forEach(d => loadedEmployees.push(d.data()));
-                        loadedEmployees.sort((a, b) => String(a.empId).localeCompare(String(b.empId)));
+                    if (Array.isArray(data.employees) && data.employees.length > 0) {
+                        data.employees.sort((a, b) => String(a.empId).localeCompare(String(b.empId)));
                         employeeDB.length = 0;
-                        loadedEmployees.forEach(item => employeeDB.push(item));
-
+                        data.employees.forEach(emp => employeeDB.push(emp));
+                        autoSyncTrackingStatuses(true);
                         renderAdminDashboard();
+
                         if (currentUserEmpId) {
                             const activeEmp = employeeDB.find(e => e.empId === currentUserEmpId);
                             if (activeEmp && activeEmp.applied && !isEditingMode) {
@@ -2861,113 +2977,115 @@
                             }
                         }
                     }
-                }, (err) => {
-                    console.error('임직원 실시간 동기화 오류:', err);
-                });
-
-                // 클라우드 저장 헬퍼 노출 및 기존 저장 함수 래핑
-                window.syncEmployeeToCloud = async function(empObj) {
-                    if (!db || !currentCloudUser || !empObj || !empObj.empId) return;
-                    try {
-                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'employees', String(empObj.empId)), empObj);
-                    } catch (err) {
-                        console.error('임직원 데이터 저장 오류:', err);
-                    }
-                };
-
-                window.syncAllEmployeesToCloud = async function() {
-                    if (!db || !currentCloudUser) return;
-                    for (const emp of employeeDB) {
-                        await window.syncEmployeeToCloud(emp);
-                    }
-                };
-
-                window.syncProductToCloud = async function(prodObj) {
-                    if (!db || !currentCloudUser || !prodObj || !prodObj.id) return;
-                    try {
-                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'products', String(prodObj.id)), prodObj);
-                    } catch (err) {
-                        console.error('상품 데이터 저장 오류:', err);
-                    }
-                };
-
-                window.deleteProductFromCloud = async function(prodId) {
-                    if (!db || !currentCloudUser) return;
-                    try {
-                        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'products', String(prodId)));
-                    } catch (err) {
-                        console.error('상품 삭제 오류:', err);
-                    }
-                };
-
-                // 기존 UI 액션에 클라우드 자동 저장 연결
-                const origHandleGiftNext = window.handleGiftNext;
-                window.handleGiftNext = function() {
-                    const wasOptionEdit = isEditingMode === 'option';
-                    origHandleGiftNext();
-                    if (wasOptionEdit && currentUserEmpId) {
-                        const emp = employeeDB.find(e => e.empId === currentUserEmpId);
-                        if (emp) window.syncEmployeeToCloud(emp);
-                    }
-                };
-
-                const origSubmitDeliveryForm = window.submitDeliveryForm;
-                window.submitDeliveryForm = function(event) {
-                    origSubmitDeliveryForm(event);
-                    if (currentUserEmpId) {
-                        const emp = employeeDB.find(e => e.empId === currentUserEmpId);
-                        if (emp) window.syncEmployeeToCloud(emp);
-                    }
-                };
-
-                const origSaveAdminApplicantModal = window.saveAdminApplicantModal;
-                window.saveAdminApplicantModal = function(event) {
-                    const empId = document.getElementById('app-modal-empid').value;
-                    origSaveAdminApplicantModal(event);
-                    const emp = employeeDB.find(e => e.empId === empId);
-                    if (emp) window.syncEmployeeToCloud(emp);
-                };
-
-                const origBulkCloseReception = window.bulkCloseReception;
-                window.bulkCloseReception = function() {
-                    origBulkCloseReception();
-                    window.syncAllEmployeesToCloud();
-                };
-
-                const origSimulateBatchTrackingUpload = window.simulateBatchTrackingUpload;
-                window.simulateBatchTrackingUpload = function() {
-                    origSimulateBatchTrackingUpload();
-                    window.syncAllEmployeesToCloud();
-                };
-
-                const origSimulateEmployeeBatchUpload = window.simulateEmployeeBatchUpload;
-                window.simulateEmployeeBatchUpload = function() {
-                    origSimulateEmployeeBatchUpload();
-                    window.syncAllEmployeesToCloud();
-                };
-
-                const origSaveProductForm = window.saveProductForm;
-                window.saveProductForm = function(event) {
-                    const editId = document.getElementById('prod-edit-id').value;
-                    origSaveProductForm(event);
-                    const targetProd = editId
-                        ? giftProducts.find(p => Number(p.id) === Number(editId))
-                        : giftProducts[giftProducts.length - 1];
-                    if (targetProd) window.syncProductToCloud(targetProd);
-                };
-
-                const origDeleteProduct = window.deleteProduct;
-                window.deleteProduct = function(prodId) {
-                    origDeleteProduct(prodId);
-                    window.deleteProductFromCloud(prodId);
-                };
-
-            } catch (error) {
-                console.error('클라우드 DB 초기화 실패:', error);
+                }
             }
+            isSheetSyncing = false;
         }
 
-        initCloudSync();
+        // 구글 시트 저장 헬퍼 함수들
+        window.syncEmployeeToSheet = async function(empObj) {
+            if (!GOOGLE_SHEET_API_URL || !empObj || !empObj.empId) return;
+            await callGoogleSheetApi('POST', { action: 'saveEmployee', employee: empObj });
+        };
+
+        window.syncAllEmployeesToSheet = async function() {
+            if (!GOOGLE_SHEET_API_URL) return;
+            await callGoogleSheetApi('POST', { action: 'saveAllEmployees', employees: employeeDB });
+        };
+
+        window.syncProductToSheet = async function(prodObj) {
+            if (!GOOGLE_SHEET_API_URL || !prodObj || !prodObj.id) return;
+            await callGoogleSheetApi('POST', { action: 'saveProduct', product: prodObj });
+        };
+
+        window.deleteProductFromSheet = async function(prodId) {
+            if (!GOOGLE_SHEET_API_URL) return;
+            await callGoogleSheetApi('POST', { action: 'deleteProduct', productId: prodId });
+        };
+
+        // 기존 UI 액션들에 구글 시트 실시간 자동 저장 연결
+        const _origHandleGiftNext = window.handleGiftNext;
+        window.handleGiftNext = function() {
+            const wasOptionEdit = isEditingMode === 'option';
+            _origHandleGiftNext();
+            if (wasOptionEdit && currentUserEmpId) {
+                const emp = employeeDB.find(e => e.empId === currentUserEmpId);
+                if (emp) window.syncEmployeeToSheet(emp);
+            }
+        };
+
+        const _origSubmitDeliveryForm = window.submitDeliveryForm;
+        window.submitDeliveryForm = function(event) {
+            _origSubmitDeliveryForm(event);
+            if (currentUserEmpId) {
+                const emp = employeeDB.find(e => e.empId === currentUserEmpId);
+                if (emp) window.syncEmployeeToSheet(emp);
+            }
+        };
+
+        const _origSaveAdminApplicantModal = window.saveAdminApplicantModal;
+        window.saveAdminApplicantModal = function(event) {
+            const empId = document.getElementById('app-modal-empid').value;
+            _origSaveAdminApplicantModal(event);
+            const emp = employeeDB.find(e => e.empId === empId);
+            if (emp) window.syncEmployeeToSheet(emp);
+        };
+
+        const _origBulkCloseReception = window.bulkCloseReception;
+        window.bulkCloseReception = function() {
+            _origBulkCloseReception();
+            window.syncAllEmployeesToSheet();
+        };
+
+        const _origSimulateBatchTrackingUpload = window.simulateBatchTrackingUpload;
+        window.simulateBatchTrackingUpload = function() {
+            _origSimulateBatchTrackingUpload();
+            window.syncAllEmployeesToSheet();
+        };
+
+        const _origSimulateEmployeeBatchUpload = window.simulateEmployeeBatchUpload;
+        window.simulateEmployeeBatchUpload = function() {
+            _origSimulateEmployeeBatchUpload();
+            window.syncAllEmployeesToSheet();
+        };
+
+        const _origHandleExcelFileUpload = window.handleExcelFileUpload;
+        window.handleExcelFileUpload = function(event) {
+            _origHandleExcelFileUpload(event);
+            setTimeout(() => window.syncAllEmployeesToSheet(), 400);
+        };
+
+        const _origHandleEmployeeExcelUpload = window.handleEmployeeExcelUpload;
+        window.handleEmployeeExcelUpload = function(event) {
+            _origHandleEmployeeExcelUpload(event);
+            setTimeout(() => window.syncAllEmployeesToSheet(), 400);
+        };
+
+        const _origSaveProductForm = window.saveProductForm;
+        window.saveProductForm = function(event) {
+            const editId = document.getElementById('prod-edit-id').value;
+            _origSaveProductForm(event);
+            const targetProd = editId
+                ? giftProducts.find(p => Number(p.id) === Number(editId))
+                : giftProducts[giftProducts.length - 1];
+            if (targetProd) window.syncProductToSheet(targetProd);
+        };
+
+        const _origDeleteProduct = window.deleteProduct;
+        window.deleteProduct = function(prodId) {
+            _origDeleteProduct(prodId);
+            window.deleteProductFromSheet(prodId);
+        };
+
+        // 페이지 로드 시 구글 스프레드시트 데이터 동기화 및 20초 주기 자동 새로고침(관리자 화면용)
+        window.addEventListener('DOMContentLoaded', () => {
+            initGoogleSheetSync();
+            setInterval(() => {
+                if (GOOGLE_SHEET_API_URL && isAdminAuthenticated && !document.getElementById('admin-app').classList.contains('hidden')) {
+                    initGoogleSheetSync();
+                }
+            }, 20000);
+        });
     </script>
 </body>
 </html>
