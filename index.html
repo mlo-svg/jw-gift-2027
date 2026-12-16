@@ -1,0 +1,3001 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>임직원 선물 신청 시스템</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Noto Sans KR -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- SheetJS (XLSX) for Excel Import/Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- Kakao Postcode API (실제 https:// 도메인 배포 시 자동 활성화) -->
+    <script src="https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans KR', sans-serif;
+            background-color: #f4f4f5;
+            color: #111111;
+            letter-spacing: -0.015em;
+        }
+        /* 커스텀 스크롤바 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f4f4f5;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #d4d4d8;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a1a1aa;
+        }
+        .fade-in {
+            animation: fadeIn 0.25s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .musinsa-accent {
+            color: #0078ff;
+        }
+        .bg-musinsa-accent {
+            background-color: #0078ff;
+        }
+        .bg-musinsa-accent:hover {
+            background-color: #0062d1;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- 상단 보안 헤더 (일반 접속 시 사용자 화면만 노출 / 관리자 비밀 URL 접속 시에만 관리자 배지 노출) -->
+    <header class="bg-zinc-950 text-white sticky top-0 z-40 shadow-md border-b border-zinc-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <span class="bg-white text-zinc-950 text-[11px] font-extrabold px-2 py-0.5 rounded tracking-wider">2027년 설맞이</span>
+                <h1 class="font-bold text-sm sm:text-base tracking-tight text-zinc-100">JW임직원 선물신청</h1>
+            </div>
+            
+            <!-- 관리자 비밀 URL(?admin=jw2027) 접속 시에만 노출되는 상태 배지 -->
+            <div id="admin-header-controls" class="hidden flex items-center gap-2">
+                <span class="px-2.5 py-1 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-bold flex items-center gap-1.5">
+                    <i class="fa-solid fa-lock"></i> 관리자 보안 모드
+                </span>
+                <button type="button" onclick="exitAdminUrlMode()" class="px-3 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold transition">
+                    사용자 화면으로 이동
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 토스트 알림 컨테이너 -->
+    <div id="toast-container" class="fixed top-16 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ===================================================================== -->
+    <!-- 0. 관리자 전용 비밀 URL 접속 시 2차 비밀번호 인증 화면 -->
+    <!-- ===================================================================== -->
+    <main id="admin-login-gate" class="hidden flex-1 flex items-center justify-center px-4 py-12">
+        <div class="bg-white rounded-2xl shadow-sm border border-zinc-200 max-w-sm w-full overflow-hidden fade-in">
+            <div class="bg-zinc-950 text-white p-6 text-center">
+                <div class="w-12 h-12 rounded-full bg-white/10 text-white flex items-center justify-center mx-auto mb-3 text-lg border border-white/15">
+                    <i class="fa-solid fa-shield-halved text-[#0078ff]"></i>
+                </div>
+                <h2 class="text-lg font-extrabold tracking-tight">관리자 보안 인증</h2>
+                <p class="text-xs text-zinc-400 mt-1">임직원 개인정보 보호를 위해 관리자 비밀번호를 입력해 주세요.</p>
+            </div>
+            <form onsubmit="handleAdminLogin(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-zinc-700 mb-1.5">관리자 비밀번호 <span class="text-[#0078ff]">*</span></label>
+                    <input type="password" id="admin-password-input" required placeholder="비밀번호를 입력하세요"
+                        class="w-full px-3.5 py-3 bg-zinc-50 border border-zinc-200 rounded-lg text-sm focus:bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
+                </div>
+                <button type="submit" class="w-full py-3 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white text-sm font-bold shadow-sm transition">
+                    관리자 페이지 접속
+                </button>
+                <div class="pt-2 border-t border-zinc-100 flex items-center justify-between text-[11px] text-zinc-400">
+                    <span>초기 테스트 비밀번호: <strong class="text-zinc-700">jw2027!</strong></span>
+                    <button type="button" onclick="exitAdminUrlMode()" class="underline hover:text-zinc-700">사용자 화면</button>
+                </div>
+            </form>
+        </div>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- 1. 사용자 화면 (FRONT-OFFICE) -->
+    <!-- ===================================================================== -->
+    <main id="user-app" class="flex-1 flex flex-col justify-between">
+        <div class="max-w-3xl w-full mx-auto px-4 py-6 sm:py-10">
+            
+            <!-- 단계 표시기 (Step Indicator) - 인증 후 노출 -->
+            <div id="user-stepper" class="hidden mb-8 bg-white p-4 rounded-xl border border-zinc-200 shadow-xs">
+                <div class="flex items-center justify-between text-xs sm:text-sm font-medium text-zinc-400">
+                    <div id="step-badge-1" class="flex items-center gap-2 text-zinc-950 font-bold">
+                        <span class="w-6 h-6 rounded-full bg-zinc-950 text-white flex items-center justify-center text-xs font-bold">1</span>
+                        <span class="hidden sm:inline">인사정보 확인</span>
+                    </div>
+                    <div class="flex-1 h-0.5 bg-zinc-200 mx-2 sm:mx-4" id="step-line-1"></div>
+                    <div id="step-badge-2" class="flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-zinc-200 text-zinc-600 flex items-center justify-center text-xs font-bold">2</span>
+                        <span class="hidden sm:inline">선물 옵션 선택</span>
+                    </div>
+                    <div class="flex-1 h-0.5 bg-zinc-200 mx-2 sm:mx-4" id="step-line-2"></div>
+                    <div id="step-badge-3" class="flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-zinc-200 text-zinc-600 flex items-center justify-center text-xs font-bold">3</span>
+                        <span class="hidden sm:inline">배송지 입력</span>
+                    </div>
+                    <div class="flex-1 h-0.5 bg-zinc-200 mx-2 sm:mx-4" id="step-line-3"></div>
+                    <div id="step-badge-4" class="flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full bg-zinc-200 text-zinc-600 flex items-center justify-center text-xs font-bold">4</span>
+                        <span class="hidden sm:inline">신청 완료</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- [SCR-U01] 첫 화면: 본인 확인 -->
+            <section id="screen-auth" class="fade-in bg-white rounded-2xl shadow-sm border border-zinc-200 overflow-hidden max-w-md mx-auto">
+                <!-- 무신사 에디토리얼 스타일 상단 룩북 헤더 -->
+                <div class="bg-zinc-950 text-white p-6 sm:p-8 relative overflow-hidden">
+                    <div class="relative z-10">
+                        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-white/10 backdrop-blur-xs text-white text-[11px] font-bold tracking-wide mb-3 border border-white/15">
+                            <span class="w-1.5 h-1.5 rounded-full bg-[#0078ff]"></span>
+                            2027 설맞이
+                        </div>
+                        <h2 class="text-2xl font-extrabold tracking-tight text-white">임직원 선물 신청</h2>
+                        <p class="text-xs sm:text-sm text-zinc-400 mt-1.5 leading-relaxed">본인 확인을 위해 사번과 휴대폰 번호를 입력해 주세요.</p>
+                    </div>
+                    <div class="absolute -right-6 -bottom-6 opacity-10 pointer-events-none">
+                        <svg width="140" height="140" viewBox="0 0 100 100" fill="none">
+                            <rect x="20" y="10" width="12" height="80" fill="white"/>
+                            <rect x="44" y="10" width="12" height="80" fill="white"/>
+                            <rect x="68" y="10" width="12" height="80" fill="white"/>
+                        </svg>
+                    </div>
+                </div>
+
+                <div class="p-6 sm:p-8">
+                    <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-bold text-zinc-800 uppercase tracking-wider mb-1.5">사번 (숫자만 입력) <span class="text-[#0078ff]">*</span></label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-zinc-400">
+                                    <i class="fa-solid fa-id-badge"></i>
+                                </span>
+                                <input type="text" id="auth-emp-id" inputmode="numeric" placeholder="예: 202601" required
+                                    oninput="this.value = this.value.replace(/[^0-9]/g, '')"
+                                    class="w-full pl-10 pr-4 py-3 bg-zinc-50 border border-zinc-200 rounded-lg text-sm focus:bg-white focus:ring-2 focus:ring-zinc-900 focus:border-zinc-900 outline-none transition font-medium">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-zinc-800 uppercase tracking-wider mb-1.5">연락처 (숫자만 입력) <span class="text-[#0078ff]">*</span></label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-zinc-400">
+                                    <i class="fa-solid fa-mobile-screen"></i>
+                                </span>
+                                <input type="tel" id="auth-phone" inputmode="numeric" maxlength="13" placeholder="010-0000-0000" required
+                                    oninput="formatPhoneNumber(this)"
+                                    class="w-full pl-10 pr-4 py-3 bg-zinc-50 border border-zinc-200 rounded-lg text-sm focus:bg-white focus:ring-2 focus:ring-zinc-900 focus:border-zinc-900 outline-none transition font-medium">
+                            </div>
+                        </div>
+
+                        <!-- 개인정보 수집 및 이용 동의 체크박스 -->
+                        <div class="bg-zinc-50 border border-zinc-200 rounded-lg p-3 flex items-center justify-between gap-2">
+                            <label class="flex items-center gap-2 cursor-pointer text-xs text-zinc-700 font-medium select-none">
+                                <input type="checkbox" id="auth-privacy-agree" required class="w-4 h-4 rounded border-zinc-300 text-zinc-950 focus:ring-zinc-900">
+                                <span><strong class="text-zinc-950">[필수]</strong> 선물 배송을 위한 개인정보 수집·이용 동의</span>
+                            </label>
+                            <button type="button" onclick="openPrivacyModal()" class="text-[11px] font-bold text-zinc-500 underline hover:text-zinc-900 shrink-0">
+                                내용보기
+                            </button>
+                        </div>
+
+                        <button type="submit" class="w-full mt-2 bg-zinc-950 hover:bg-zinc-800 text-white font-bold py-3.5 rounded-lg shadow-sm transition-all flex items-center justify-center gap-2 text-sm">
+                            <span>본인 확인 및 다음</span>
+                            <i class="fa-solid fa-arrow-right text-xs"></i>
+                        </button>
+                    </form>
+
+                    <!-- 프로토타입 빠른 테스트용 샘플 계정 가이드 -->
+                    <div class="mt-6 pt-5 border-t border-zinc-100">
+                        <p class="text-[11px] font-bold text-zinc-400 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
+                            <i class="fa-solid fa-bolt text-[#0078ff]"></i> 테스트용 샘플 계정 (클릭 시 자동입력)
+                        </p>
+                        <div class="grid grid-cols-1 gap-1.5 text-xs">
+                            <button type="button" onclick="fillSampleAuth('202601', '010-1234-5678')" class="text-left px-3 py-2 rounded-lg bg-zinc-50 hover:bg-zinc-100 text-zinc-700 flex justify-between items-center transition border border-zinc-200/70">
+                                <span><strong class="text-zinc-900">김민수</strong> (사번: 202601)</span>
+                                <span class="text-[11px] bg-blue-50 text-[#0078ff] px-2 py-0.5 rounded font-bold">미신청자</span>
+                            </button>
+                            <button type="button" onclick="fillSampleAuth('202602', '010-2345-6789')" class="text-left px-3 py-2 rounded-lg bg-zinc-50 hover:bg-zinc-100 text-zinc-700 flex justify-between items-center transition border border-zinc-200/70">
+                                <span><strong class="text-zinc-900">이지은</strong> (사번: 202602)</span>
+                                <span class="text-[11px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded font-bold">기신청(접수완료)</span>
+                            </button>
+                            <button type="button" onclick="fillSampleAuth('202603', '010-3456-7890')" class="text-left px-3 py-2 rounded-lg bg-zinc-50 hover:bg-zinc-100 text-zinc-700 flex justify-between items-center transition border border-zinc-200/70">
+                                <span><strong class="text-zinc-900">박현우</strong> (사번: 202603)</span>
+                                <span class="text-[11px] bg-zinc-200 text-zinc-800 px-2 py-0.5 rounded font-bold">기신청(배송중)</span>
+                            </button>
+                            <button type="button" onclick="fillSampleAuth('999999', '010-9999-8888')" class="text-left px-3 py-2 rounded-lg bg-zinc-50 hover:bg-zinc-100 text-zinc-700 flex justify-between items-center transition border border-zinc-200/70">
+                                <span><strong class="text-zinc-900">미등록 사번</strong> (사번: 999999)</span>
+                                <span class="text-[11px] bg-amber-50 text-amber-700 px-2 py-0.5 rounded font-bold">오류팝업/수기</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- [SCR-U02-A] 인사정보 확인 화면 (DB 일치 시) -->
+            <section id="screen-hr-confirm" class="hidden fade-in bg-white rounded-2xl shadow-sm border border-zinc-200 p-6 sm:p-8 max-w-lg mx-auto">
+                <div class="mb-6">
+                    <span class="text-[11px] font-extrabold text-[#0078ff] uppercase tracking-wider">STEP 01</span>
+                    <h2 class="text-xl font-extrabold text-zinc-950 mt-0.5">본인 인사정보 확인</h2>
+                    <p class="text-xs sm:text-sm text-zinc-500 mt-1">사번으로 조회된 엑셀(인사DB) 기본 정보입니다. 본인이 맞는지 확인해 주세요.</p>
+                </div>
+
+                <div class="bg-zinc-50 rounded-xl p-5 border border-zinc-200 space-y-3.5 text-sm">
+                    <div class="flex justify-between items-center border-b border-zinc-200/80 pb-2.5">
+                        <span class="text-zinc-500 text-xs font-medium">회사</span>
+                        <span id="confirm-company" class="font-bold text-zinc-900">-</span>
+                    </div>
+                    <div class="flex justify-between items-center border-b border-zinc-200/80 pb-2.5">
+                        <span class="text-zinc-500 text-xs font-medium">부서</span>
+                        <span id="confirm-dept" class="font-bold text-zinc-900">-</span>
+                    </div>
+                    <div class="flex justify-between items-center border-b border-zinc-200/80 pb-2.5">
+                        <span class="text-zinc-500 text-xs font-medium">팀명</span>
+                        <span id="confirm-team" class="font-bold text-zinc-900">-</span>
+                    </div>
+                    <div class="flex justify-between items-center border-b border-zinc-200/80 pb-2.5">
+                        <span class="text-zinc-500 text-xs font-medium">이름</span>
+                        <span id="confirm-name" class="font-extrabold text-zinc-950 text-base">-</span>
+                    </div>
+                    <div class="flex justify-between items-center border-b border-zinc-200/80 pb-2.5">
+                        <span class="text-zinc-500 text-xs font-medium">사번</span>
+                        <span id="confirm-empid" class="font-bold text-zinc-900">-</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-zinc-500 text-xs font-medium">연락처</span>
+                        <span id="confirm-phone" class="font-bold text-zinc-900">-</span>
+                    </div>
+                </div>
+
+                <div class="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button type="button" onclick="goToManualHR()" class="py-3 px-4 rounded-lg border border-zinc-300 text-zinc-700 font-bold text-xs sm:text-sm hover:bg-zinc-50 transition">
+                        정보가 다릅니다 (직접 입력)
+                    </button>
+                    <button type="button" onclick="confirmHRAndNext()" class="py-3 px-4 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white font-bold text-xs sm:text-sm shadow-sm transition">
+                        확인 완료 및 다음
+                    </button>
+                </div>
+            </section>
+
+            <!-- [SCR-U02-B] 인사정보 수기 입력 화면 (DB 불일치 시) -->
+            <section id="screen-hr-manual" class="hidden fade-in bg-white rounded-2xl shadow-sm border border-zinc-200 p-6 sm:p-8 max-w-lg mx-auto">
+                <div class="mb-6">
+                    <span class="inline-block px-2.5 py-1 bg-amber-50 text-amber-800 border border-amber-200 text-xs font-bold rounded mb-2">인사정보 직접 입력</span>
+                    <h2 class="text-xl font-extrabold text-zinc-950">인사정보 수기 입력</h2>
+                    <p class="text-xs sm:text-sm text-zinc-500 mt-1">정확한 본인 소속 및 연락처 정보를 입력해 주세요.</p>
+                </div>
+
+                <form id="manual-hr-form" onsubmit="submitManualHR(event)" class="space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-zinc-700 mb-1">회사 <span class="text-[#0078ff]">*</span></label>
+                            <select id="manual-company" required class="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 rounded-lg text-sm focus:bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
+                                <option value="">회사를 선택해 주세요</option>
+                                <option value="JW홀딩스">JW홀딩스</option>
+                                <option value="JW중외제약">JW중외제약</option>
+                                <option value="JW신약">JW신약</option>
+                                <option value="JW생명과학">JW생명과학</option>
+                                <option value="JW메디칼">JW메디칼</option>
+                                <option value="JW생활건강">JW생활건강</option>
+                                <option value="C&amp;C신약연구소">C&amp;C신약연구소</option>
+                                <option value="JW크레아젠">JW크레아젠</option>
+                                <option value="JW바이오사이언스">JW바이오사이언스</option>
+                                <option value="JW케미타운">JW케미타운</option>
+                                <option value="JW이종호재단">JW이종호재단</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-zinc-700 mb-1">부서 <span class="text-[#0078ff]">*</span></label>
+                            <input type="text" id="manual-dept" placeholder="예: 커머스본부" required class="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 rounded-lg text-sm focus:bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-zinc-700 mb-1">팀명 <span class="text-[#0078ff]">*</span></label>
+                            <input type="text" id="manual-team" placeholder="예: 브랜드마케팅팀" required class="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 rounded-lg text-sm focus:bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-zinc-700 mb-1">이름 <span class="text-[#0078ff]">*</span></label>
+                            <input type="text" id="manual-name" placeholder="성함 입력" required class="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 rounded-lg text-sm focus:bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-zinc-700 mb-1">사번 (숫자만) <span class="text-[#0078ff]">*</span></label>
+                            <input type="text" id="manual-empid" inputmode="numeric" required oninput="this.value = this.value.replace(/[^0-9]/g, '')" class="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 rounded-lg text-sm focus:bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-zinc-700 mb-1">연락처(숫자만) <span class="text-[#0078ff]">*</span></label>
+                            <input type="tel" id="manual-phone" inputmode="numeric" maxlength="13" required oninput="formatPhoneNumber(this)" placeholder="010-0000-0000" class="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 rounded-lg text-sm focus:bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
+                        </div>
+                    </div>
+
+                    <div class="pt-4 flex gap-3">
+                        <button type="button" onclick="showUserScreen('screen-auth')" class="w-1/3 py-3 rounded-lg border border-zinc-300 text-zinc-700 font-bold text-sm hover:bg-zinc-50 transition">
+                            이전
+                        </button>
+                        <button type="submit" class="w-2/3 py-3 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white font-bold text-sm shadow-sm transition">
+                            입력 완료 및 다음
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- [SCR-U03] 선물 옵션 선택 화면 -->
+            <section id="screen-gift-select" class="hidden fade-in">
+                <!-- 상단 신청자 요약 바 -->
+                <div class="bg-white rounded-xl p-4 mb-5 border border-zinc-200 flex flex-wrap items-center justify-between gap-2 shadow-xs">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-8 h-8 rounded-full bg-zinc-950 text-white flex items-center justify-center font-bold text-xs">
+                            <i class="fa-solid fa-user-check"></i>
+                        </span>
+                        <div class="text-xs sm:text-sm">
+                            <span id="summary-hr-text" class="font-bold text-zinc-900">홍길동 (인사총무팀 / 202601)</span>
+                            <span class="text-zinc-400 ml-1">님 환영합니다.</span>
+                        </div>
+                    </div>
+                    <span id="edit-mode-badge-gift" class="hidden text-xs bg-blue-50 text-[#0078ff] border border-blue-200 px-2.5 py-1 rounded font-bold">
+                        옵션 수정 모드
+                    </span>
+                </div>
+
+                <div class="bg-white rounded-2xl shadow-sm border border-zinc-200 p-5 sm:p-8">
+                    <div class="mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-zinc-100 pb-4">
+                        <div>
+                            <span class="text-[11px] font-extrabold text-[#0078ff] uppercase tracking-wider">2027년 설맞이</span>
+                            <h2 class="text-xl font-extrabold text-zinc-950 mt-0.5">선물 옵션 선택(1인 1개)</h2>
+                            <p class="text-xs sm:text-sm text-zinc-500 mt-1">원하시는 선물 1가지를 선택해 주세요. 이미지를 클릭하면 상세정보를 확인할 수 있습니다.</p>
+                        </div>
+                        <button type="button" onclick="openNoticeModal()" class="self-start sm:self-auto px-3 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-xs font-bold transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-circle-info text-[#0078ff]"></i> 유의사항 팝업 보기
+                        </button>
+                    </div>
+
+                    <!-- 페이지 내 유의사항 안내 박스 -->
+                    <div class="mb-6 bg-zinc-50 border border-zinc-200 rounded-xl p-4 sm:p-5 text-xs sm:text-sm">
+                        <div class="flex items-center gap-2 font-extrabold text-zinc-950 mb-2.5">
+                            <span class="w-5 h-5 rounded bg-zinc-950 text-white flex items-center justify-center text-[11px]">
+                                <i class="fa-solid fa-bullhorn"></i>
+                            </span>
+                            <span>유의사항</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-white border border-zinc-200/80 rounded-lg p-3 mb-3 text-xs">
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-zinc-500">신청 기간 :</span>
+                                <span class="font-extrabold text-zinc-900">09.02(수) - 09.08(화)</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-zinc-500">배송기간 :</span>
+                                <span class="font-extrabold text-zinc-900">09.14(월) - 순차발송</span>
+                            </div>
+                        </div>
+                        <ul class="space-y-1.5 text-xs text-zinc-700 leading-relaxed">
+                            <li>- 선물신청은 1인당 1개로 제한 (중복신청 시 임의로 발송)</li>
+                            <li>- 선물 신청 기한(~9/8)내에 미신청 시 <strong class="text-zinc-950">[옵션1번] JWLH 종합 건강세트</strong>로 일괄 발송.</li>
+                            <li>- 선물 옵션 및 수령지정보는 신청 기한 마감 전까지 변경 가능.</li>
+                        </ul>
+                        <p class="mt-2.5 text-xs font-extrabold text-rose-600">
+                            **신청 기한 마감 시 변경 불가**
+                        </p>
+                    </div>
+
+                    <!-- 상품 카드 그리드 (무신사 룩북 스타일 4:5 비율 카드) -->
+                    <div id="gift-options-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+                        <!-- JS로 동적 렌더링 -->
+                    </div>
+
+                    <!-- 하단 버튼 -->
+                    <div class="mt-8 pt-6 border-t border-zinc-100 flex justify-between items-center gap-3">
+                        <button type="button" id="btn-gift-back" onclick="handleGiftBack()" class="px-5 py-3 rounded-lg border border-zinc-300 text-zinc-700 font-bold text-sm hover:bg-zinc-50 transition">
+                            이전
+                        </button>
+                        <button type="button" id="btn-gift-next" onclick="handleGiftNext()" class="px-7 py-3 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white font-bold text-sm shadow-sm transition flex items-center gap-2">
+                            <span id="btn-gift-next-text">다음 (배송지 입력)</span>
+                            <i class="fa-solid fa-arrow-right text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- [SCR-U04] 주문(배송지) 정보 입력 화면 -->
+            <section id="screen-delivery" class="hidden fade-in bg-white rounded-2xl shadow-sm border border-zinc-200 p-6 sm:p-8 max-w-xl mx-auto">
+                <div class="mb-6">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-xl font-extrabold text-zinc-950">수령지 정보 입력</h2>
+                        <span id="edit-mode-badge-delivery" class="hidden text-xs bg-blue-50 text-[#0078ff] border border-blue-200 px-2.5 py-1 rounded font-bold">
+                            수령지 수정 모드
+                        </span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-zinc-500 mt-1">선물을 받으실 분의 성함, 연락처 및 주소를 입력해 주세요.</p>
+                </div>
+
+                <!-- 선택한 선물 미니 요약 -->
+                <div class="bg-zinc-50 border border-zinc-200 rounded-xl p-3.5 mb-6 flex items-center gap-3.5">
+                    <img id="delivery-gift-thumb" src="" alt="선택 상품" class="w-12 h-14 rounded-lg object-cover border border-zinc-200 bg-white">
+                    <div>
+                        <span class="text-[11px] font-bold text-[#0078ff] uppercase">Selected Item</span>
+                        <p id="delivery-gift-name" class="text-sm font-bold text-zinc-900 mt-0.5">-</p>
+                    </div>
+                </div>
+
+                <form id="delivery-form" onsubmit="submitDeliveryForm(event)" class="space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-zinc-700 mb-1">수령자명 <span class="text-[#0078ff]">*</span></label>
+                            <input type="text" id="deliv-receiver" required placeholder="수령자 성함" class="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 rounded-lg text-sm focus:bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-zinc-700 mb-1">연락처 (숫자만 입력) <span class="text-[#0078ff]">*</span></label>
+                            <input type="tel" id="deliv-phone" inputmode="numeric" maxlength="13" required oninput="formatPhoneNumber(this)" placeholder="010-0000-0000" class="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 rounded-lg text-sm focus:bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
+                        </div>
+                    </div>
+
+                    <!-- 주소지 검색 -->
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-700 mb-1">주소지 <span class="text-[#0078ff]">*</span></label>
+                        <div class="flex gap-2 mb-2">
+                            <input type="text" id="deliv-zipcode" readonly required placeholder="우편번호" class="w-32 px-3.5 py-2.5 bg-zinc-100 border border-zinc-200 rounded-lg text-sm text-zinc-700 font-semibold outline-none cursor-not-allowed">
+                            <button type="button" onclick="execDaumPostcode()" class="px-4 py-2.5 bg-zinc-950 hover:bg-zinc-800 text-white text-xs sm:text-sm font-bold rounded-lg transition flex items-center gap-1.5">
+                                <i class="fa-solid fa-magnifying-glass"></i> 주소 검색
+                            </button>
+                        </div>
+                        <input type="text" id="deliv-addr1" readonly required placeholder="기본주소 (주소 검색 버튼을 눌러주세요)" class="w-full px-3.5 py-2.5 bg-zinc-100 border border-zinc-200 rounded-lg text-sm text-zinc-700 mb-2 outline-none cursor-not-allowed">
+                        <input type="text" id="deliv-addr2" required placeholder="상세주소 입력 (동, 호수, 건물명 등)" class="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 rounded-lg text-sm focus:bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
+                    </div>
+
+                    <!-- 배송메시지 -->
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-700 mb-1">배송메시지</label>
+                        <select id="deliv-msg-preset" onchange="applyMsgPreset(this.value)" class="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 rounded-lg text-sm text-zinc-700 mb-2 focus:bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
+                            <option value="">배송메시지 선택 (직접 입력 가능)</option>
+                            <option value="부재 시 문 앞에 놓아주세요.">부재 시 문 앞에 놓아주세요.</option>
+                            <option value="경비실에 맡겨주세요.">경비실에 맡겨주세요.</option>
+                            <option value="배송 전 연락 부탁드립니다.">배송 전 연락 부탁드립니다.</option>
+                            <option value="파손에 주의해 주세요.">파손에 주의해 주세요.</option>
+                        </select>
+                        <input type="text" id="deliv-msg" placeholder="배송 기사님께 전달할 메시지를 입력하세요." class="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 rounded-lg text-sm focus:bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
+                    </div>
+
+                    <div class="pt-4 flex gap-3">
+                        <button type="button" onclick="handleDeliveryBack()" class="w-1/3 py-3 rounded-lg border border-zinc-300 text-zinc-700 font-bold text-sm hover:bg-zinc-50 transition">
+                            이전
+                        </button>
+                        <button type="submit" class="w-2/3 py-3 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white font-bold text-sm shadow-sm transition">
+                            저장하기
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- [SCR-U05] 신청 완료 및 수정/배송조회 화면 -->
+            <section id="screen-complete" class="hidden fade-in max-w-2xl mx-auto space-y-6">
+                <!-- 완료 안내 배너 & 2개 수정 버튼 -->
+                <div class="bg-white rounded-2xl shadow-sm border border-zinc-200 p-6 sm:p-8 text-center">
+                    <div id="comp-status-icon-box" class="w-14 h-14 rounded-full bg-zinc-950 text-white flex items-center justify-center mx-auto mb-4 text-2xl shadow-sm">
+                        <i id="comp-status-icon" class="fa-solid fa-check"></i>
+                    </div>
+                    <h2 id="comp-main-title" class="text-2xl sm:text-3xl font-extrabold text-zinc-950 tracking-tight">완료되었습니다.</h2>
+                    <p id="comp-sub-desc" class="text-xs sm:text-sm text-zinc-500 mt-2">임직원 선물 신청이 정상적으로 접수되었습니다. 아래에서 신청 내역 확인 및 수정이 가능합니다.</p>
+
+                    <!-- 요청하신 2개의 핵심 버튼: 선택수정 / 수령지정보 변경 -->
+                    <div class="mt-6 flex flex-col sm:flex-row justify-center gap-3 max-w-md mx-auto">
+                        <button type="button" id="btn-edit-option" onclick="startEditOption()" class="flex-1 py-3 px-4 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white font-bold text-sm transition flex items-center justify-center gap-2 shadow-xs">
+                            <i class="fa-solid fa-gift"></i> 선택수정
+                        </button>
+                        <button type="button" id="btn-edit-delivery" onclick="startEditDelivery()" class="flex-1 py-3 px-4 rounded-lg bg-white hover:bg-zinc-50 text-zinc-950 border border-zinc-300 font-bold text-sm transition flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-location-dot"></i> 수령지정보 변경
+                        </button>
+                    </div>
+                    <p id="edit-locked-notice" class="hidden mt-3.5 text-xs text-rose-600 font-bold bg-rose-50 border border-rose-200 py-2 px-3 rounded-lg">
+                        <i class="fa-solid fa-circle-exclamation mr-1"></i> 접수 마감되어 선물 옵션 및 수령지 정보 변경이 불가합니다.
+                    </p>
+                </div>
+
+                <!-- 배송 진행 단계 및 송장 정보 카드 (4단계: 접수완료 -> 접수마감 -> 배송중 -> 배송완료) -->
+                <div class="bg-white rounded-2xl shadow-sm border border-zinc-200 p-6 sm:p-8">
+                    <h3 class="text-base font-extrabold text-zinc-950 mb-5 flex items-center gap-2">
+                        <i class="fa-solid fa-truck-fast text-[#0078ff]"></i> 배송 진행 현황
+                    </h3>
+
+                    <!-- 4단계 스테퍼 -->
+                    <div class="relative flex items-center justify-between mb-6 px-1 sm:px-4">
+                        <div class="absolute left-6 right-6 top-4 h-1 bg-zinc-200 -z-0">
+                            <div id="delivery-progress-bar" class="h-full bg-zinc-950 transition-all duration-500" style="width: 0%;"></div>
+                        </div>
+
+                        <div class="relative z-10 flex flex-col items-center">
+                            <div id="status-dot-1" class="w-8 h-8 rounded-full bg-zinc-950 text-white flex items-center justify-center text-xs font-bold shadow">1</div>
+                            <span id="status-label-1" class="text-[11px] sm:text-xs font-bold text-zinc-950 mt-2">접수완료</span>
+                        </div>
+                        <div class="relative z-10 flex flex-col items-center">
+                            <div id="status-dot-2" class="w-8 h-8 rounded-full bg-zinc-200 text-zinc-500 flex items-center justify-center text-xs font-bold">2</div>
+                            <span id="status-label-2" class="text-[11px] sm:text-xs font-medium text-zinc-500 mt-2">접수마감</span>
+                        </div>
+                        <div class="relative z-10 flex flex-col items-center">
+                            <div id="status-dot-3" class="w-8 h-8 rounded-full bg-zinc-200 text-zinc-500 flex items-center justify-center text-xs font-bold">3</div>
+                            <span id="status-label-3" class="text-[11px] sm:text-xs font-medium text-zinc-500 mt-2">배송중</span>
+                        </div>
+                        <div class="relative z-10 flex flex-col items-center">
+                            <div id="status-dot-4" class="w-8 h-8 rounded-full bg-zinc-200 text-zinc-500 flex items-center justify-center text-xs font-bold">4</div>
+                            <span id="status-label-4" class="text-[11px] sm:text-xs font-medium text-zinc-500 mt-2">배송완료</span>
+                        </div>
+                    </div>
+
+                    <!-- 택배사 / 송장번호 / 배송상태 박스 -->
+                    <div class="bg-zinc-50 rounded-xl p-4 border border-zinc-200 grid grid-cols-3 gap-2 text-center">
+                        <div>
+                            <span class="block text-[11px] text-zinc-500 font-medium">배송상태</span>
+                            <span id="comp-ship-status" class="inline-block mt-1 px-2.5 py-0.5 rounded text-xs font-bold bg-zinc-900 text-white">접수완료</span>
+                        </div>
+                        <div class="border-x border-zinc-200">
+                            <span class="block text-[11px] text-zinc-500 font-medium">택배사</span>
+                            <span id="comp-courier" class="block mt-1 text-xs sm:text-sm font-bold text-zinc-800">-</span>
+                        </div>
+                        <div>
+                            <span class="block text-[11px] text-zinc-500 font-medium">송장번호</span>
+                            <button type="button" id="comp-tracking-btn" onclick="openTrackingPopup(currentUserEmpId)" class="mt-1 text-xs sm:text-sm font-bold text-zinc-400 cursor-default">등록 대기중</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 상세 신청 내역 요약 카드 -->
+                <div class="bg-white rounded-2xl shadow-sm border border-zinc-200 p-6 sm:p-8 space-y-5">
+                    <div class="flex items-center justify-between border-b border-zinc-100 pb-3">
+                        <h3 class="text-base font-extrabold text-zinc-950">신청 상세 내역</h3>
+                        <button type="button" onclick="logoutUser()" class="text-xs text-zinc-400 hover:text-zinc-800 underline font-medium">처음으로 (로그아웃)</button>
+                    </div>
+
+                    <!-- 선택한 상품 -->
+                    <div class="flex items-center gap-4 bg-zinc-50 p-3.5 rounded-xl border border-zinc-200/80">
+                        <img id="comp-gift-img" src="" alt="선택선물" class="w-16 h-20 rounded-lg object-cover border border-zinc-200 bg-white">
+                        <div>
+                            <span class="text-[11px] font-extrabold text-[#0078ff] uppercase">선택한 선물 옵션</span>
+                            <p id="comp-gift-title" class="text-sm sm:text-base font-bold text-zinc-900 mt-0.5">-</p>
+                            <p id="comp-gift-desc" class="text-xs text-zinc-500 mt-0.5">-</p>
+                        </div>
+                    </div>
+
+                    <!-- 신청자 & 수령지 정보 -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs sm:text-sm">
+                        <div class="bg-zinc-50/70 p-4 rounded-xl border border-zinc-200/70 space-y-2">
+                            <p class="font-bold text-zinc-900 border-b border-zinc-200 pb-1.5 mb-2">신청자 정보</p>
+                            <p><span class="text-zinc-500 inline-block w-16">소속:</span> <span id="comp-hr-org" class="font-semibold text-zinc-800">-</span></p>
+                            <p><span class="text-zinc-500 inline-block w-16">이름/사번:</span> <span id="comp-hr-name" class="font-semibold text-zinc-800">-</span></p>
+                            <p><span class="text-zinc-500 inline-block w-16">연락처:</span> <span id="comp-hr-phone" class="font-semibold text-zinc-800">-</span></p>
+                        </div>
+                        <div class="bg-zinc-50/70 p-4 rounded-xl border border-zinc-200/70 space-y-2">
+                            <p class="font-bold text-zinc-900 border-b border-zinc-200 pb-1.5 mb-2">수령지 정보</p>
+                            <p><span class="text-zinc-500 inline-block w-16">수령자:</span> <span id="comp-deliv-name" class="font-semibold text-zinc-800">-</span></p>
+                            <p><span class="text-zinc-500 inline-block w-16">연락처:</span> <span id="comp-deliv-phone" class="font-semibold text-zinc-800">-</span></p>
+                            <p><span class="text-zinc-500 inline-block w-16">주소:</span> <span id="comp-deliv-addr" class="font-semibold text-zinc-800">-</span></p>
+                            <p><span class="text-zinc-500 inline-block w-16">메시지:</span> <span id="comp-deliv-msg" class="font-semibold text-zinc-700">-</span></p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+
+        <!-- 공통 하단 고객센터 안내 Footer -->
+        <footer class="bg-white border-t border-zinc-200 py-6 mt-10">
+            <div class="max-w-3xl mx-auto px-4 text-center">
+                <p class="text-xs sm:text-sm text-zinc-600 font-medium">
+                    관련 문의 : 
+                    <a href="tel:1544-5188" class="text-zinc-950 font-extrabold text-sm sm:text-base hover:underline ml-1">
+                        <i class="fa-solid fa-phone-volume mr-1 text-[#0078ff]"></i>이커머스팀 000
+                    </a>
+                </p>
+                <p class="text-[11px] text-zinc-400 mt-1">운영시간: 평일 09:00 ~ 18:00 (점심시간 12:15 ~ 13:15 / 주말 및 공휴일 휴무)</p>
+                <!-- 운영자 안내용 비밀 URL 접속 테스트 링크 -->
+                <p class="mt-3">
+                    <button type="button" onclick="enterAdminUrlMode()" class="text-[10px] text-zinc-300 hover:text-zinc-500 transition">
+                        운영 담당자 전용 접속 (?admin=jw2027)
+                    </button>
+                </p>
+            </div>
+        </footer>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- 2. 관리자 화면 (BACK-OFFICE) -->
+    <!-- ===================================================================== -->
+    <main id="admin-app" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <!-- 관리자 상단 타이틀 & 서브 메뉴 전환 -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+            <div>
+                <h2 class="text-xl sm:text-2xl font-extrabold text-zinc-950">임직원 선물 신청 관리자 </h2>
+                <p class="text-xs sm:text-sm text-zinc-500 mt-1">선물신청 진행 순서 : 신청접수>접수마감>주소지 엑셀다운로드>송장번호 엑셀 업로드>배송완료처리</p>
+            </div>
+            <!-- 관리자 서브 메뉴 탭 -->
+            <div class="inline-flex bg-white p-1 rounded-xl border border-zinc-200 shadow-xs self-start">
+                <button id="admin-subtab-orders" onclick="switchAdminSubTab('orders')" class="px-4 py-2 rounded-lg text-xs font-bold bg-zinc-900 text-white shadow-xs transition">
+                    <i class="fa-solid fa-list-check mr-1.5"></i>신청 현황 및 송장 관리
+                </button>
+                <button id="admin-subtab-products" onclick="switchAdminSubTab('products')" class="px-4 py-2 rounded-lg text-xs font-bold text-zinc-600 hover:bg-zinc-100 transition">
+                    <i class="fa-solid fa-box-open mr-1.5"></i>선물 상품 등록/관리
+                </button>
+            </div>
+        </div>
+
+        <!-- [관리자 서브뷰 1] 신청 현황 및 송장 관리 -->
+        <div id="admin-view-orders" class="space-y-6">
+            <!-- 상단 엑셀 관리 툴바 (요청하신 4개 버튼 순서대로 배치) -->
+            <div class="flex flex-wrap justify-end items-center gap-2">
+                <button type="button" onclick="openEmpUploadModal()" class="px-3.5 py-2.5 bg-zinc-700 hover:bg-zinc-600 text-white text-xs sm:text-sm font-bold rounded-lg shadow-xs transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-users-gear"></i> 임직원 명단 엑셀 업로드
+                </button>
+                <i class="fa-solid fa-chevron-right text-zinc-300 text-[10px] hidden sm:inline"></i>
+                <button type="button" onclick="bulkCloseReception()" class="px-3.5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-bold rounded-lg shadow-xs transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-lock"></i> 접수마감 일괄처리
+                </button>
+                <i class="fa-solid fa-chevron-right text-zinc-300 text-[10px] hidden sm:inline"></i>
+                <button type="button" onclick="downloadInvoiceExcel()" class="px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold rounded-lg shadow-xs transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-file-excel"></i> 송장출력용 엑셀 다운로드
+                </button>
+                <i class="fa-solid fa-chevron-right text-zinc-300 text-[10px] hidden sm:inline"></i>
+                <button type="button" onclick="openExcelUploadModal()" class="px-3.5 py-2.5 bg-zinc-950 hover:bg-zinc-800 text-white text-xs sm:text-sm font-bold rounded-lg shadow-xs transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-file-arrow-up"></i> 송장번호 일괄 업로드
+                </button>
+            </div>
+
+            <!-- KPI 요약 카드 -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <div class="bg-white p-4 sm:p-5 rounded-xl border border-zinc-200 shadow-xs">
+                    <p class="text-xs font-bold text-zinc-500">전체 대상</p>
+                    <p id="kpi-total" class="text-2xl sm:text-3xl font-extrabold text-zinc-950 mt-1">0명</p>
+                </div>
+                <div class="bg-white p-4 sm:p-5 rounded-xl border border-zinc-200 shadow-xs">
+                    <p class="text-xs font-bold text-[#0078ff]">신청 완료</p>
+                    <p id="kpi-applied" class="text-2xl sm:text-3xl font-extrabold text-[#0078ff] mt-1">0명</p>
+                </div>
+                <div class="bg-white p-4 sm:p-5 rounded-xl border border-zinc-200 shadow-xs">
+                    <p class="text-xs font-bold text-rose-600">미신청</p>
+                    <p id="kpi-unapplied" class="text-2xl sm:text-3xl font-extrabold text-rose-600 mt-1">0명</p>
+                </div>
+                <div class="bg-white p-4 sm:p-5 rounded-xl border border-zinc-200 shadow-xs">
+                    <p class="text-xs font-bold text-emerald-600">배송중 / 배송완료</p>
+                    <p id="kpi-shipping" class="text-2xl sm:text-3xl font-extrabold text-emerald-600 mt-1">0명</p>
+                </div>
+            </div>
+
+            <!-- 필터 및 검색 바 -->
+            <div class="bg-white p-4 rounded-xl border border-zinc-200 shadow-xs flex flex-col md:flex-row justify-between gap-3">
+                <div class="flex flex-wrap gap-1.5" id="admin-filter-tabs">
+                    <button onclick="setAdminFilter('ALL')" class="admin-filter-btn active px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-950 text-white">전체</button>
+                    <button onclick="setAdminFilter('UNAPPLIED')" class="admin-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-600 hover:bg-zinc-200">미신청자만 보기</button>
+                    <button onclick="setAdminFilter('접수완료')" class="admin-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-600 hover:bg-zinc-200">접수완료</button>
+                    <button onclick="setAdminFilter('접수마감')" class="admin-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-600 hover:bg-zinc-200">접수마감</button>
+                    <button onclick="setAdminFilter('배송중')" class="admin-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-600 hover:bg-zinc-200">배송중</button>
+                    <button onclick="setAdminFilter('배송완료')" class="admin-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-600 hover:bg-zinc-200">배송완료</button>
+                </div>
+                <div class="relative w-full md:w-64">
+                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-zinc-400 text-xs">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                    </span>
+                    <input type="text" id="admin-search-input" oninput="renderAdminTable()" placeholder="이름, 사번, 부서 검색..." class="w-full pl-8 pr-3 py-1.5 bg-zinc-50 border border-zinc-200 rounded-lg text-xs focus:bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
+                </div>
+            </div>
+
+            <!-- 신청 내역 데이터 테이블 -->
+            <div class="bg-white rounded-xl border border-zinc-200 shadow-xs overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse whitespace-nowrap">
+                        <thead>
+                            <tr class="bg-zinc-50 border-b border-zinc-200 text-[11px] font-bold text-zinc-500 uppercase tracking-wider">
+                                <th class="py-3 px-4">상태</th>
+                                <th class="py-3 px-4">회사 / 부서 / 팀</th>
+                                <th class="py-3 px-4">이름 (사번)</th>
+                                <th class="py-3 px-4">연락처</th>
+                                <th class="py-3 px-4">선택 선물 옵션</th>
+                                <th class="py-3 px-4">수령자 / 주소지</th>
+                                <th class="py-3 px-4">택배사 / 송장번호</th>
+                                <th class="py-3 px-4 text-center">관리</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-table-body" class="divide-y divide-zinc-100 text-xs sm:text-sm">
+                            <!-- JS로 동적 렌더링 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- [관리자 서브뷰 2] 선물 상품 등록/관리 (리스트형) -->
+        <div id="admin-view-products" class="hidden space-y-5">
+            <div class="bg-white p-5 rounded-xl border border-zinc-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h3 class="text-base font-extrabold text-zinc-950">등록된 선물 옵션 리스트 (<span id="admin-product-count">6</span>종)</h3>
+                    <p class="text-xs text-zinc-500 mt-0.5">브랜드명, 옵션명, 옵션설명, 대표이미지 및 상세페이지 이미지를 등록·수정하면 사용자 화면에 즉시 반영됩니다.</p>
+                </div>
+                <button type="button" onclick="openProductFormModal()" class="px-4 py-2.5 bg-zinc-950 hover:bg-zinc-800 text-white text-xs sm:text-sm font-bold rounded-lg shadow-xs transition flex items-center gap-1.5 self-start sm:self-auto">
+                    <i class="fa-solid fa-plus"></i> 신규 상품 등록
+                </button>
+            </div>
+
+            <!-- 리스트형 상품 관리 테이블 -->
+            <div class="bg-white rounded-xl border border-zinc-200 shadow-xs overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-zinc-50 border-b border-zinc-200 text-[11px] font-bold text-zinc-500 uppercase tracking-wider">
+                                <th class="py-3.5 px-5 w-24">대표이미지</th>
+                                <th class="py-3.5 px-5 w-44">브랜드명</th>
+                                <th class="py-3.5 px-5">옵션명</th>
+                                <th class="py-3.5 px-5 w-36 text-center">관리</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-product-list-body" class="divide-y divide-zinc-100 text-xs sm:text-sm">
+                            <!-- JS로 리스트형 렌더링 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- 모달(POPUP) 영역 -->
+    <!-- ===================================================================== -->
+
+    <!-- 0. 선물 옵션 선택 화면 유의사항 안내 팝업 -->
+    <div id="gift-notice-modal" onclick="closeNoticeModalOnBackdrop(event)" class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-zinc-200 fade-in">
+            <div class="flex items-center justify-between border-b border-zinc-100 pb-3.5 mb-4">
+                <div class="flex items-center gap-2">
+                    <span class="w-7 h-7 rounded-full bg-zinc-950 text-white flex items-center justify-center text-xs">
+                        <i class="fa-solid fa-bullhorn"></i>
+                    </span>
+                    <h3 class="text-base sm:text-lg font-extrabold text-zinc-950">유의사항</h3>
+                </div>
+                <button type="button" onclick="closeNoticeModal()" class="w-8 h-8 rounded-full bg-zinc-100 hover:bg-zinc-200 text-zinc-600 flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="bg-zinc-50 border border-zinc-200 rounded-xl p-3.5 mb-4 space-y-1.5 text-xs sm:text-sm">
+                <div class="flex justify-between items-center">
+                    <span class="font-bold text-zinc-500">신청 기간 :</span>
+                    <span class="font-extrabold text-zinc-950">09.02(수) - 09.08(화)</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="font-bold text-zinc-500">배송기간 :</span>
+                    <span class="font-extrabold text-zinc-950">09.14(월) - 순차발송</span>
+                </div>
+            </div>
+
+            <ul class="space-y-2 text-xs sm:text-sm text-zinc-700 leading-relaxed bg-white">
+                <li>- 선물신청은 1인당 1개로 제한 (중복신청 시 임의로 발송)</li>
+                <li>- 선물 신청 기한(~9/8)내에 미신청 시 <strong class="text-zinc-950">[옵션1번] JWLH 종합 건강세트</strong>로 일괄 발송.</li>
+                <li>- 선물 옵션 및 수령지정보는 신청 기한 마감 전까지 변경 가능.</li>
+            </ul>
+
+            <div class="mt-4 bg-rose-50 border border-rose-200 rounded-lg py-2.5 px-3 text-center">
+                <p class="text-xs sm:text-sm font-extrabold text-rose-600">**신청 기한 마감 시 변경 불가**</p>
+            </div>
+
+            <div class="mt-5">
+                <button type="button" onclick="closeNoticeModal()" class="w-full py-3 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+                    확인했습니다
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 1. 첫 화면 정보 미일치 오류 팝업 -->
+    <div id="auth-error-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-zinc-200 text-center fade-in">
+            <div class="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-3.5 text-xl border border-rose-100">
+                <i class="fa-solid fa-circle-exclamation"></i>
+            </div>
+            <h3 class="text-lg font-extrabold text-zinc-950">인사정보 확인</h3>
+            <p class="text-xs sm:text-sm text-zinc-600 mt-2 leading-relaxed">
+                입력하신 인사정보를 다시 확인해 주세요.<br>
+                <span class="inline-block mt-1.5 font-bold text-[#0078ff]">※ 2027년 1월 20일 이후 입사자는 직접 입력하세요.</span>
+            </p>
+            <div class="mt-6 grid grid-cols-2 gap-2.5">
+                <button type="button" onclick="proceedManualFromErrorModal()" class="py-3 px-3 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white text-xs sm:text-sm font-bold transition">
+                    직접 입력하기
+                </button>
+                <button type="button" onclick="closeAuthErrorModal()" class="py-3 px-3 rounded-lg border border-zinc-300 hover:bg-zinc-50 text-zinc-700 text-xs sm:text-sm font-bold transition">
+                    다시 입력하기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. 선물 상세페이지 이미지 팝업 (Modal) -->
+    <div id="detail-modal" onclick="closeDetailModalOnBackdrop(event)" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-xl w-full max-h-[88vh] flex flex-col overflow-hidden shadow-2xl border border-zinc-200 fade-in">
+            <div class="px-5 py-4 border-b border-zinc-200 flex items-center justify-between bg-white">
+                <div>
+                    <span id="modal-detail-brand" class="text-[11px] font-extrabold text-[#0078ff] uppercase tracking-wider">BRAND</span>
+                    <h3 id="modal-detail-title" class="text-base font-extrabold text-zinc-950">상품 상세 정보</h3>
+                </div>
+                <button type="button" onclick="closeDetailModal()" class="w-8 h-8 rounded-full bg-zinc-100 hover:bg-zinc-200 text-zinc-700 flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="flex-1 overflow-y-auto p-4 bg-zinc-50">
+                <img id="modal-detail-img" src="" alt="상품 상세페이지" class="w-full h-auto rounded-xl border border-zinc-200 shadow-xs bg-white">
+            </div>
+            <div class="px-5 py-3.5 border-t border-zinc-200 bg-white flex justify-end gap-2">
+                <button type="button" onclick="closeDetailModal()" class="px-5 py-2.5 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white text-xs sm:text-sm font-bold transition">
+                    닫기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. 관리자 개별 송장/상태 수정 모달 -->
+    <div id="admin-edit-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-zinc-200 fade-in">
+            <div class="flex items-center justify-between border-b border-zinc-100 pb-3 mb-4">
+                <h3 class="text-base font-extrabold text-zinc-950">송장번호 및 배송상태 수정</h3>
+                <button type="button" onclick="closeAdminEditModal()" class="text-zinc-400 hover:text-zinc-700"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form onsubmit="saveAdminEditModal(event)" class="space-y-4">
+                <input type="hidden" id="edit-modal-empid">
+                <div class="bg-zinc-50 p-3 rounded-lg border border-zinc-200 text-xs">
+                    <p id="edit-modal-emp-info" class="font-bold text-zinc-900">-</p>
+                    <p id="edit-modal-gift-info" class="text-zinc-500 mt-0.5">-</p>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-zinc-700 mb-1">택배사</label>
+                    <select id="edit-modal-courier" class="w-full px-3 py-2.5 bg-zinc-50 border border-zinc-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-zinc-900">
+                        <option value="">선택 안함</option>
+                        <option value="CJ대한통운">CJ대한통운</option>
+                        <option value="우체국택배">우체국택배</option>
+                        <option value="한진택배">한진택배</option>
+                        <option value="롯데택배">롯데택배</option>
+                        <option value="로젠택배">로젠택배</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-zinc-700 mb-1">송장번호 (입력 시 자동으로 '배송중' 전환)</label>
+                    <input type="text" id="edit-modal-tracking" oninput="onModalTrackingInput(this.value)" placeholder="송장번호 입력" class="w-full px-3 py-2.5 bg-zinc-50 border border-zinc-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-zinc-900">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-zinc-700 mb-1">배송 진행 상태</label>
+                    <select id="edit-modal-status" class="w-full px-3 py-2.5 bg-zinc-50 border border-zinc-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-zinc-900">
+                        <option value="접수완료">접수완료</option>
+                        <option value="접수마감">접수마감</option>
+                        <option value="배송중">배송중</option>
+                        <option value="배송완료">배송완료</option>
+                    </select>
+                </div>
+                <div class="pt-3 flex justify-end gap-2">
+                    <button type="button" onclick="closeAdminEditModal()" class="px-4 py-2.5 rounded-lg border border-zinc-300 text-xs font-bold text-zinc-700 hover:bg-zinc-50">취소</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-bold">저장하기</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 4. 관리자 송장 엑셀 일괄 업로드 모달 -->
+    <div id="excel-upload-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-zinc-200 fade-in">
+            <div class="flex items-center justify-between border-b border-zinc-100 pb-3 mb-4">
+                <h3 class="text-base font-extrabold text-zinc-950">송장번호 엑셀 일괄 업로드</h3>
+                <button type="button" onclick="closeExcelUploadModal()" class="text-zinc-400 hover:text-zinc-700"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="bg-zinc-50 border border-zinc-200 rounded-xl p-3.5 mb-4 flex items-center justify-between gap-2">
+                <div class="text-xs">
+                    <p class="font-bold text-zinc-900">일괄 업로드 전용 엑셀 양식</p>
+                    <p class="text-[11px] text-zinc-500 mt-0.5">필수 컬럼: 사번, 택배사, 송장번호</p>
+                </div>
+                <button type="button" onclick="downloadTrackingTemplateExcel()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-xs transition flex items-center gap-1.5 shrink-0">
+                    <i class="fa-solid fa-download"></i> 양식 다운로드
+                </button>
+            </div>
+            <p class="text-xs text-zinc-600 leading-relaxed mb-4">
+                다운로드한 업로드 양식(또는 송장출력용 엑셀)에 <strong>택배사</strong>와 <strong>송장번호</strong>를 기재하여 업로드해 주세요. 송장번호가 입력된 건은 자동으로 <strong>'배송중'</strong> 상태로 변경됩니다.
+            </p>
+            <div class="border-2 border-dashed border-zinc-300 rounded-xl p-6 text-center bg-zinc-50 hover:bg-zinc-100/70 transition">
+                <i class="fa-solid fa-file-excel text-3xl text-emerald-600 mb-2"></i>
+                <p class="text-xs font-bold text-zinc-800 mb-2">엑셀 파일(.xlsx, .xls) 선택</p>
+                <input type="file" id="excel-file-input" accept=".xlsx,.xls" onchange="handleExcelFileUpload(event)" class="text-xs text-zinc-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-zinc-900 file:text-white hover:file:bg-zinc-700 cursor-pointer">
+            </div>
+            <div class="mt-4 pt-3 border-t border-zinc-100 flex justify-between items-center">
+                <button type="button" onclick="simulateBatchTrackingUpload()" class="text-xs font-bold text-[#0078ff] hover:underline">
+                    <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>테스트용 샘플 송장 일괄 반영하기
+                </button>
+                <button type="button" onclick="closeExcelUploadModal()" class="px-4 py-2 rounded-lg border border-zinc-300 text-xs font-bold text-zinc-700">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4-2. 관리자 전체 대상 임직원 명단 엑셀 일괄 업로드 모달 -->
+    <div id="emp-upload-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-zinc-200 fade-in">
+            <div class="flex items-center justify-between border-b border-zinc-100 pb-3 mb-4">
+                <h3 class="text-base font-extrabold text-zinc-950">전체 대상 임직원 명단 업로드</h3>
+                <button type="button" onclick="closeEmpUploadModal()" class="text-zinc-400 hover:text-zinc-700"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="bg-zinc-50 border border-zinc-200 rounded-xl p-3.5 mb-4 flex items-center justify-between gap-2">
+                <div class="text-xs">
+                    <p class="font-bold text-zinc-900">임직원 명단 업로드 전용 양식</p>
+                    <p class="text-[11px] text-zinc-500 mt-0.5">컬럼: 회사, 부서, 팀명, 이름, 사번, 연락처</p>
+                </div>
+                <button type="button" onclick="downloadEmployeeTemplateExcel()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-xs transition flex items-center gap-1.5 shrink-0">
+                    <i class="fa-solid fa-download"></i> 양식 다운로드
+                </button>
+            </div>
+            <p class="text-xs text-zinc-600 leading-relaxed mb-4">
+                전체 대상 임직원 리스트 엑셀 파일(<strong>.xlsx, .xls</strong>)을 업로드하면 대상자 명단에 일괄 등록됩니다. (기존 등록된 사번은 소속/연락처 정보만 업데이트되며 신청 내역은 유지됩니다.)
+            </p>
+            <div class="border-2 border-dashed border-zinc-300 rounded-xl p-6 text-center bg-zinc-50 hover:bg-zinc-100/70 transition">
+                <i class="fa-solid fa-users text-3xl text-zinc-800 mb-2"></i>
+                <p class="text-xs font-bold text-zinc-800 mb-2">임직원 명단 엑셀 파일(.xlsx, .xls) 선택</p>
+                <input type="file" id="emp-excel-file-input" accept=".xlsx,.xls" onchange="handleEmployeeExcelUpload(event)" class="text-xs text-zinc-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-zinc-900 file:text-white hover:file:bg-zinc-700 cursor-pointer">
+            </div>
+            <div class="mt-4 pt-3 border-t border-zinc-100 flex justify-between items-center">
+                <button type="button" onclick="simulateEmployeeBatchUpload()" class="text-xs font-bold text-[#0078ff] hover:underline">
+                    <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>테스트용 샘플 임직원 3명 추가하기
+                </button>
+                <button type="button" onclick="closeEmpUploadModal()" class="px-4 py-2 rounded-lg border border-zinc-300 text-xs font-bold text-zinc-700">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. 관리자 선물 상품 등록/수정 모달 -->
+    <div id="product-form-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-zinc-200 fade-in">
+            <div class="px-6 py-4 border-b border-zinc-100 flex items-center justify-between">
+                <h3 id="product-modal-title" class="text-base font-extrabold text-zinc-950">신규 선물 상품 등록</h3>
+                <button type="button" onclick="closeProductFormModal()" class="text-zinc-400 hover:text-zinc-700"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form onsubmit="saveProductForm(event)" class="p-6 overflow-y-auto space-y-4">
+                <input type="hidden" id="prod-edit-id">
+                <div>
+                    <label class="block text-xs font-bold text-zinc-700 mb-1">브랜드명 <span class="text-[#0078ff]">*</span></label>
+                    <input type="text" id="prod-brand" required placeholder="예: ADIDAS ORIGINALS" class="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 rounded-lg text-sm focus:bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-zinc-700 mb-1">옵션명 <span class="text-[#0078ff]">*</span></label>
+                    <input type="text" id="prod-name" required placeholder="예: [옵션 7] 프리미엄 Gift 세트" class="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 rounded-lg text-sm focus:bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-zinc-700 mb-1">옵션설명 <span class="text-[#0078ff]">*</span></label>
+                    <input type="text" id="prod-desc" required placeholder="상품 요약 설명 입력" class="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 rounded-lg text-sm focus:bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-4 pt-1">
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-700 mb-1">대표이미지 (JPG/PNG)</label>
+                        <div class="aspect-[4/5] bg-zinc-100 rounded-lg border border-zinc-200 overflow-hidden mb-2">
+                            <img id="prod-thumb-preview" src="" alt="대표이미지 미리보기" class="w-full h-full object-cover">
+                        </div>
+                        <input type="file" accept="image/*" onchange="handleProductImageUpload(event, 'thumb')" class="text-[11px] text-zinc-500 w-full file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-[11px] file:font-bold file:bg-zinc-900 file:text-white cursor-pointer">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-700 mb-1">상세페이지 이미지 (JPG/PNG)</label>
+                        <div class="aspect-[4/5] bg-zinc-100 rounded-lg border border-zinc-200 overflow-hidden mb-2">
+                            <img id="prod-detail-preview" src="" alt="상세이미지 미리보기" class="w-full h-full object-cover">
+                        </div>
+                        <input type="file" accept="image/*" onchange="handleProductImageUpload(event, 'detail')" class="text-[11px] text-zinc-500 w-full file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-[11px] file:font-bold file:bg-zinc-900 file:text-white cursor-pointer">
+                    </div>
+                </div>
+                <div class="pt-4 border-t border-zinc-100 flex justify-end gap-2">
+                    <button type="button" onclick="closeProductFormModal()" class="px-4 py-2.5 rounded-lg border border-zinc-300 text-xs font-bold text-zinc-700 hover:bg-zinc-50">취소</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-bold">저장하기</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 6. 송장번호 클릭 시 배송 추적 상세 팝업 -->
+    <div id="tracking-detail-modal" onclick="closeTrackingPopupOnBackdrop(event)" class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-zinc-200 fade-in">
+            <div class="px-6 py-4 bg-zinc-950 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-truck-fast text-[#0078ff]"></i>
+                    <h3 class="text-sm sm:text-base font-extrabold tracking-tight">실시간 배송 추적 조회</h3>
+                </div>
+                <button type="button" onclick="closeTrackingPopup()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-5">
+                <div class="bg-zinc-50 border border-zinc-200 rounded-xl p-4 grid grid-cols-3 gap-2 text-center">
+                    <div>
+                        <span class="block text-[11px] text-zinc-400">택배사</span>
+                        <span id="track-modal-courier" class="block text-xs sm:text-sm font-extrabold text-zinc-900 mt-1">-</span>
+                    </div>
+                    <div class="border-x border-zinc-200">
+                        <span class="block text-[11px] text-zinc-400">송장번호</span>
+                        <span id="track-modal-no" class="block text-xs sm:text-sm font-extrabold text-zinc-900 mt-1">-</span>
+                    </div>
+                    <div>
+                        <span class="block text-[11px] text-zinc-400">현재상태</span>
+                        <span id="track-modal-status" class="inline-block mt-1 px-2.5 py-0.5 rounded text-xs font-extrabold bg-[#0078ff] text-white">-</span>
+                    </div>
+                </div>
+                <div class="text-xs bg-zinc-50/70 border border-zinc-200/80 rounded-xl p-3.5 space-y-1">
+                    <p><span class="text-zinc-400 inline-block w-14">수령인:</span> <strong id="track-modal-receiver" class="text-zinc-800">-</strong></p>
+                    <p><span class="text-zinc-400 inline-block w-14">배송지:</span> <span id="track-modal-addr" class="text-zinc-700">-</span></p>
+                </div>
+                <div>
+                    <h4 class="text-xs font-extrabold text-zinc-900 mb-3">배송 이동 경로</h4>
+                    <div id="track-modal-timeline" class="relative pl-4 border-l-2 border-zinc-200 space-y-4"></div>
+                </div>
+                <div class="pt-2 flex justify-end">
+                    <button type="button" onclick="closeTrackingPopup()" class="w-full py-2.5 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white text-xs sm:text-sm font-bold transition">
+                        확인
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 7. 관리자 신청자 클릭 시 전체 신청정보 수정 팝업 (Modal) -->
+    <div id="admin-applicant-modal" onclick="closeAdminApplicantModalOnBackdrop(event)" class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-zinc-200 fade-in">
+            <div class="px-6 py-4 bg-zinc-950 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-user-pen text-[#0078ff]"></i>
+                    <h3 class="text-sm sm:text-base font-extrabold tracking-tight">임직원 신청정보 상세 및 수정</h3>
+                </div>
+                <button type="button" onclick="closeAdminApplicantModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form onsubmit="saveAdminApplicantModal(event)" class="p-6 overflow-y-auto space-y-4">
+                <input type="hidden" id="app-modal-empid">
+
+                <!-- 임직원 기본 인사정보 (읽기 전용 요약) -->
+                <div class="bg-zinc-50 border border-zinc-200 rounded-xl p-4 grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+                    <div>
+                        <span class="block text-zinc-400">회사</span>
+                        <span id="app-modal-company" class="font-bold text-zinc-900">-</span>
+                    </div>
+                    <div>
+                        <span class="block text-zinc-400">부서 / 팀</span>
+                        <span id="app-modal-dept" class="font-bold text-zinc-900">-</span>
+                    </div>
+                    <div>
+                        <span class="block text-zinc-400">이름 (사번)</span>
+                        <span id="app-modal-name" class="font-extrabold text-zinc-950">-</span>
+                    </div>
+                </div>
+
+                <!-- 선택 선물 옵션 수정 -->
+                <div>
+                    <label class="block text-xs font-bold text-zinc-700 mb-1">선택 선물 옵션 <span class="text-[#0078ff]">*</span></label>
+                    <select id="app-modal-gift" required class="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 rounded-lg text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
+                        <!-- JS 동적 옵션 채움 -->
+                    </select>
+                </div>
+
+                <!-- 수령자 정보 수정 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-700 mb-1">수령자명 <span class="text-[#0078ff]">*</span></label>
+                        <input type="text" id="app-modal-receiver" required placeholder="수령자 성함" class="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 rounded-lg text-sm focus:bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-700 mb-1">수령자 연락처 <span class="text-[#0078ff]">*</span></label>
+                        <input type="tel" id="app-modal-phone" inputmode="numeric" maxlength="13" required oninput="formatPhoneNumber(this)" placeholder="010-0000-0000" class="w-full px-3.5 py-2.5 bg-zinc-50 border border-zinc-200 rounded-lg text-sm focus:bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
+                    </div>
+                </div>
+
+                <!-- 주소지 수정 -->
+                <div>
+                    <label class="block text-xs font-bold text-zinc-700 mb-1">주소지 <span class="text-[#0078ff]">*</span></label>
+                    <div class="flex gap-2 mb-2">
+                        <input type="text" id="app-modal-zipcode" readonly required placeholder="우편번호" class="w-28 px-3.5 py-2 bg-zinc-100 border border-zinc-200 rounded-lg text-sm text-zinc-700 font-semibold outline-none">
+                        <button type="button" onclick="execAdminDaumPostcode()" class="px-3.5 py-2 bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-bold rounded-lg transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-magnifying-glass"></i> 주소 검색
+                        </button>
+                    </div>
+                    <input type="text" id="app-modal-addr1" readonly required placeholder="기본주소" class="w-full px-3.5 py-2 bg-zinc-100 border border-zinc-200 rounded-lg text-sm text-zinc-700 mb-2 outline-none">
+                    <input type="text" id="app-modal-addr2" required placeholder="상세주소 입력" class="w-full px-3.5 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-sm focus:bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
+                </div>
+
+                <!-- 배송메시지 수정 -->
+                <div>
+                    <label class="block text-xs font-bold text-zinc-700 mb-1">배송메시지</label>
+                    <input type="text" id="app-modal-msg" placeholder="배송메시지 입력" class="w-full px-3.5 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-sm focus:bg-white focus:ring-2 focus:ring-zinc-900 outline-none">
+                </div>
+
+                <!-- 배송상태 / 택배사 / 송장번호 -->
+                <div class="pt-3 border-t border-zinc-100 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-700 mb-1">진행 상태</label>
+                        <select id="app-modal-status" class="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs sm:text-sm outline-none focus:ring-2 focus:ring-zinc-900">
+                            <option value="접수완료">접수완료</option>
+                            <option value="접수마감">접수마감</option>
+                            <option value="배송중">배송중</option>
+                            <option value="배송완료">배송완료</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-700 mb-1">택배사</label>
+                        <select id="app-modal-courier" class="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs sm:text-sm outline-none focus:ring-2 focus:ring-zinc-900">
+                            <option value="">선택 안함</option>
+                            <option value="CJ대한통운">CJ대한통운</option>
+                            <option value="우체국택배">우체국택배</option>
+                            <option value="한진택배">한진택배</option>
+                            <option value="롯데택배">롯데택배</option>
+                            <option value="로젠택배">로젠택배</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-700 mb-1">송장번호</label>
+                        <input type="text" id="app-modal-tracking" placeholder="송장번호 입력" class="w-full px-3 py-2 bg-zinc-50 border border-zinc-200 rounded-lg text-xs sm:text-sm outline-none focus:ring-2 focus:ring-zinc-900">
+                    </div>
+                </div>
+
+                <div class="pt-4 border-t border-zinc-100 flex justify-end gap-2">
+                    <button type="button" onclick="closeAdminApplicantModal()" class="px-4 py-2.5 rounded-lg border border-zinc-300 text-xs font-bold text-zinc-700 hover:bg-zinc-50">취소</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-bold">신청정보 저장</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 8. 대한민국 표준 주소 검색 레이어 모달 (카카오 우편번호 위젯 우선 임베드 + 샌드박스 폴백) -->
+    <div id="postcode-embed-modal" onclick="closePostcodeEmbedOnBackdrop(event)" class="hidden fixed inset-0 z-[70] bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-zinc-200 fade-in flex flex-col max-h-[88vh]">
+            <div class="px-5 py-3.5 bg-zinc-950 text-white flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-location-dot text-[#0078ff]"></i>
+                    <h3 class="text-sm font-extrabold">카카오 우편번호 주소 검색</h3>
+                </div>
+                <button type="button" onclick="closePostcodeEmbed()" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- 1) 카카오 우편번호 공식 위젯 임베드 영역 -->
+            <div id="kakao-postcode-wrapper" class="flex-1 bg-white overflow-hidden">
+                <div id="kakao-postcode-container" class="w-full h-[440px] bg-zinc-50 flex items-center justify-center text-xs text-zinc-400">
+    <!-- 8. 대한민국 표준 주소 검색 레이어 모달 (샌드박스 완벽 호환 자체 검색기) -->
+    <div id="postcode-embed-modal" onclick="closePostcodeEmbedOnBackdrop(event)" class="hidden fixed inset-0 z-[70] bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-zinc-200 fade-in flex flex-col max-h-[85vh]">
+            <div class="px-5 py-3.5 bg-zinc-950 text-white flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-location-dot text-[#0078ff]"></i>
+                    <h3 class="text-sm font-extrabold">도로명 · 지번 주소 검색</h3>
+                </div>
+                <button type="button" onclick="closePostcodeEmbed()" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="p-4 bg-zinc-50 border-b border-zinc-200 shrink-0">
+                <div class="flex gap-2">
+                    <input type="text" id="standard-addr-query" oninput="filterStandardAddresses(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault(); filterStandardAddresses(this.value);}" placeholder="도로명, 지번, 건물명 검색 (예: 과천대로, 테헤란로)" class="flex-1 px-3.5 py-2.5 bg-white border border-zinc-300 rounded-lg text-xs sm:text-sm focus:ring-2 focus:ring-zinc-900 outline-none">
+                    <button type="button" onclick="filterStandardAddresses(document.getElementById('standard-addr-query').value)" class="px-4 py-2.5 bg-zinc-950 hover:bg-zinc-800 text-white text-xs sm:text-sm font-bold rounded-lg transition shrink-0">
+                        검색
+                    </button>
+                </div>
+                <p class="text-[11px] text-zinc-500 mt-2">검색 결과에서 주소를 클릭하면 우편번호와 기본주소가 자동으로 입력됩니다.</p>
+            </div>
+
+            <div id="standard-addr-results" class="flex-1 overflow-y-auto divide-y divide-zinc-100 bg-white min-h-[300px]"></div>
+        </div>
+    </div>
+
+    <!-- 9. 개인정보 수집 및 이용 동의 상세 팝업 -->
+    <div id="privacy-policy-modal" onclick="if(event.target.id==='privacy-policy-modal') closePrivacyModal()" class="hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-zinc-200 fade-in">
+            <div class="flex items-center justify-between border-b border-zinc-100 pb-3 mb-4">
+                <h3 class="text-base font-extrabold text-zinc-950">개인정보 수집 및 이용 안내</h3>
+                <button type="button" onclick="closePrivacyModal()" class="w-8 h-8 rounded-full bg-zinc-100 hover:bg-zinc-200 text-zinc-600 flex items-center justify-center transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="space-y-3 text-xs text-zinc-700 leading-relaxed bg-zinc-50 p-4 rounded-xl border border-zinc-200">
+                <div>
+                    <p class="font-bold text-zinc-950">1. 수집 및 이용 목적</p>
+                    <p class="text-zinc-600 mt-0.5">2027년 설맞이 JW임직원 선물 신청 본인 확인, 상품 발송 및 배송 안내</p>
+                </div>
+                <div>
+                    <p class="font-bold text-zinc-950">2. 수집하는 개인정보 항목</p>
+                    <p class="text-zinc-600 mt-0.5">소속(회사/부서/팀), 사번, 성명, 연락처(휴대폰번호), 수령자 성명, 수령자 연락처, 배송지 주소</p>
+                </div>
+                <div>
+                    <p class="font-bold text-zinc-950">3. 보유 및 이용 기간</p>
+                    <p class="text-zinc-600 mt-0.5">선물 배송 완료 및 CS 처리 종료 후 <strong class="text-zinc-950">30일 이내 지체 없이 파기</strong></p>
+                </div>
+                <div>
+                    <p class="font-bold text-zinc-950">4. 동의 거부 권리 안내</p>
+                    <p class="text-zinc-600 mt-0.5">귀하는 개인정보 수집·이용에 대한 동의를 거부할 권리가 있으나, 동의 거부 시 임직원 선물 신청 및 배송이 제한됩니다.</p>
+                </div>
+            </div>
+            <div class="mt-5 flex gap-2">
+                <button type="button" onclick="agreeAndClosePrivacyModal()" class="w-full py-3 rounded-lg bg-zinc-950 hover:bg-zinc-800 text-white text-xs sm:text-sm font-bold transition">
+                    동의하고 닫기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- JAVASCRIPT LOGIC -->
+    <!-- ===================================================================== -->
+    <script>
+        // 1. 초기 상품 데이터 (6종 기본 제공, 관리자에서 추가/수정/삭제 가능)
+        let giftProducts = [
+            {
+                id: 1,
+                brand: 'JWLH HEALTH',
+                name: '[옵션 1] JWLH 종합 건강세트',
+                desc: '프리미엄 홍삼정 에브리타임 & 멀티비타민 기프트 박스',
+                thumb: 'https://placehold.co/400x500/18181b/ffffff?text=OPTION+01%0AJWLH+HEALTH',
+                detail: 'https://placehold.co/800x1200/18181b/ffffff?text=OPTION+01+DETAIL%0AJWLH+%EC%A2%85%ED%95%A9+%EA%B1%B4%EA%B0%95%EC%84%B8%ED%8A%B8+%EC%83%81%EC%84%B8%ED%8E%98%EC%9D%B4%EC%A7%80'
+            },
+            {
+                id: 2,
+                brand: 'HANWOO MASTER',
+                name: '[옵션 2] 1++ 한우 등심·채끝 구이세트',
+                desc: '국내산 최상급 1++ 투뿔 한우 냉장 선물세트 (1.2kg)',
+                thumb: 'https://placehold.co/400x500/27272a/ffffff?text=OPTION+02%0A1%2B%2B+HANWOO',
+                detail: 'https://placehold.co/800x1200/27272a/ffffff?text=OPTION+02+DETAIL%0A1%2B%2B+%ED%95%9C%EC%9A%B0+%EA%B5%AC%EC%9D%B4%EC%84%B8%ED%8A%B8+%EC%83%81%EC%84%B8%ED%8E%98%EC%9D%B4%EC%A7%80'
+            },
+            {
+                id: 3,
+                brand: 'BALMUDA',
+                name: '[옵션 3] 발뮤다 더 팟 전기주전자',
+                desc: '미니멀 디자인 드립 케틀 전기포트 (블랙 에디션)',
+                thumb: 'https://placehold.co/400x500/09090b/ffffff?text=OPTION+03%0ABALMUDA+POT',
+                detail: 'https://placehold.co/800x1200/09090b/ffffff?text=OPTION+03+DETAIL%0A%EB%B0%9C%EB%AE%A4%EB%8B%A4+%EB%8D%94+%ED%8C%9F+%EC%83%81%EC%84%B8%ED%8E%98%EC%9D%B4%EC%A7%80'
+            },
+            {
+                id: 4,
+                brand: 'AESOP',
+                name: '[옵션 4] 이솝 레저렉션 아로마틱 핸드 듀오',
+                desc: '핸드 워시 500ml + 핸드 밤 500ml 시그니처 세트',
+                thumb: 'https://placehold.co/400x500/3f3f46/ffffff?text=OPTION+04%0AAESOP+DUO',
+                detail: 'https://placehold.co/800x1200/3f3f46/ffffff?text=OPTION+04+DETAIL%0A%EC%9D%B4%EC%86%9D+%ED%95%B8%EB%93%9C+%EB%93%80%EC%98%A4+%EC%83%81%EC%84%B8%ED%8E%98%EC%9D%B4%EC%A7%80'
+            },
+            {
+                id: 5,
+                brand: 'OSULLOC',
+                name: '[옵션 5] 오설록 프리미엄 티 컬렉션',
+                desc: '제주 명차 9종 마스터 블렌드 기프트 박스 (54입)',
+                thumb: 'https://placehold.co/400x500/14532d/ffffff?text=OPTION+05%0AOSULLOC+TEA',
+                detail: 'https://placehold.co/800x1200/14532d/ffffff?text=OPTION+05+DETAIL%0A%EC%98%A4%EC%84%A4%EB%A1%9D+%ED%8B%B0+%EC%BB%AC%EB%A0%89%EC%85%98+%EC%83%81%EC%84%B8%ED%8E%98%EC%9D%B4%EC%A7%80'
+            },
+            {
+                id: 6,
+                brand: 'SHINSEGAE',
+                name: '[옵션 6] 신세계 모바일 상품권 10만원권',
+                desc: '전국 백화점·이마트·스타벅스 등 온/오프라인 사용 가능',
+                thumb: 'https://placehold.co/400x500/1e3a8a/ffffff?text=OPTION+06%0AGIFT+VOUCHER',
+                detail: 'https://placehold.co/800x1200/1e3a8a/ffffff?text=OPTION+06+DETAIL%0A%EC%8B%A0%EC%84%B8%EA%B3%84+%EC%83%81%ED%92%88%EA%B6%8C+%EC%83%81%EC%84%B8%ED%8E%98%EC%9D%B4%EC%A7%80'
+            }
+        ];
+
+        // 2. 초기 임직원 DB 및 신청 현황 데이터
+        let employeeDB = [
+            {
+                company: 'JW홀딩스',
+                dept: '경영지원본부',
+                team: '인사총무팀',
+                name: '김민수',
+                empId: '202601',
+                phone: '010-1234-5678',
+                applied: false,
+                giftId: null,
+                receiver: '',
+                receiverPhone: '',
+                zipcode: '',
+                addr1: '',
+                addr2: '',
+                msg: '',
+                status: '미신청',
+                courier: '',
+                trackingNo: '',
+                isManualHR: false
+            },
+            {
+                company: 'JW중외제약',
+                dept: '마케팅본부',
+                team: '브랜드전략팀',
+                name: '이지은',
+                empId: '202602',
+                phone: '010-2345-6789',
+                applied: true,
+                giftId: 2,
+                receiver: '이지은',
+                receiverPhone: '010-2345-6789',
+                zipcode: '13840',
+                addr1: '경기도 과천시 과천대로7길 38 (갈현동, JW과천사옥)',
+                addr2: 'A동 7층',
+                msg: '부재 시 문 앞에 놓아주세요.',
+                status: '접수완료',
+                courier: '',
+                trackingNo: '',
+                isManualHR: false
+            },
+            {
+                company: 'JW생명과학',
+                dept: '생산본부',
+                team: '품질관리팀',
+                name: '박현우',
+                empId: '202603',
+                phone: '010-3456-7890',
+                applied: true,
+                giftId: 3,
+                receiver: '박현우',
+                receiverPhone: '010-3456-7890',
+                zipcode: '06647',
+                addr1: '서울특별시 서초구 남부순환로 2477 (서초동, JW타워)',
+                addr2: '101동 1204호',
+                msg: '배송 전 연락 부탁드립니다.',
+                status: '배송중',
+                courier: 'CJ대한통운',
+                trackingNo: '658912345678',
+                isManualHR: false
+            },
+            {
+                company: 'JW신약',
+                dept: '영업본부',
+                team: '수도권영업팀',
+                name: '최수진',
+                empId: '202604',
+                phone: '010-4567-8901',
+                applied: true,
+                giftId: 1,
+                receiver: '최수진',
+                receiverPhone: '010-4567-8901',
+                zipcode: '06236',
+                addr1: '서울특별시 강남구 테헤란로 142 (역삼동, 아크플레이스)',
+                addr2: '15층',
+                msg: '경비실에 맡겨주세요.',
+                status: '배송완료',
+                courier: '우체국택배',
+                trackingNo: '6012987654321',
+                isManualHR: false
+            },
+            {
+                company: 'JW메디칼',
+                dept: '사업개발본부',
+                team: '전략기획팀',
+                name: '정우성',
+                empId: '202605',
+                phone: '010-5678-9012',
+                applied: false,
+                giftId: null,
+                receiver: '',
+                receiverPhone: '',
+                zipcode: '',
+                addr1: '',
+                addr2: '',
+                msg: '',
+                status: '미신청',
+                courier: '',
+                trackingNo: '',
+                isManualHR: false
+            }
+        ];
+
+        // 상태 변수
+        let currentUserEmpId = null;
+        let tempUserSession = null;
+        let selectedGiftId = null;
+        let isEditingMode = null; // 'option' | 'delivery' | null
+        let currentAdminFilter = 'ALL';
+        let tempProdThumb = '';
+        let tempProdDetail = '';
+        let currentPostcodeTargetPrefix = 'deliv';
+        let isPostcodeCompleted = false;
+        let isAdminAuthenticated = false;
+        const ADMIN_SECRET_KEY = 'jw2027';
+        const ADMIN_ACCESS_PW = 'jw2027!';
+// ... existing code ... -->
+        function openPostcodeEmbed(targetPrefix) {
+            currentPostcodeTargetPrefix = targetPrefix || 'deliv';
+            isPostcodeCompleted = false;
+
+            // 실제 https:// 도메인에 배포된 환경에서는 카카오 우편번호 공식 팝업 우선 호출
+            const isRealHttpDomain = window.location.protocol.startsWith('http') &&
+                                     window.location.origin !== 'null' &&
+                                     window.self === window.top;
+
+            if (isRealHttpDomain && typeof kakao !== 'undefined' && kakao.Postcode) {
+                new kakao.Postcode({
+                    oncomplete: function(data) {
+                        const roadAddr = data.roadAddress || data.autoRoadAddress || data.jibunAddress || data.address;
+                        applySelectedAddress(data.zonecode, roadAddr);
+                    }
+                }).open();
+                return;
+            }
+
+            // 미리보기/샌드박스 환경에서는 자체 표준 주소 검색기 실행
+            const modal = document.getElementById('postcode-embed-modal');
+            const queryInput = document.getElementById('standard-addr-query');
+
+            if (modal) modal.classList.remove('hidden');
+
+            if (queryInput) {
+                queryInput.value = '';
+                filterStandardAddresses('');
+                setTimeout(function() { queryInput.focus(); }, 60);
+            }
+        }
+// ... existing code ... -->
+        function closePostcodeEmbedOnBackdrop(event) {
+            if (event.target.id === 'postcode-embed-modal') {
+                closePostcodeEmbed();
+            }
+        }
+
+        // 개인정보 수집·이용 동의 팝업 제어
+        function openPrivacyModal() {
+            const modal = document.getElementById('privacy-policy-modal');
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function closePrivacyModal() {
+            const modal = document.getElementById('privacy-policy-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function agreeAndClosePrivacyModal() {
+            const cb = document.getElementById('auth-privacy-agree');
+            if (cb) cb.checked = true;
+            closePrivacyModal();
+        }
+
+        // 4. URL 기반 사용자 / 관리자 접근 분리 제어 (?admin=jw2027)
+        function checkInitialRouteMode() {
+            const params = new URLSearchParams(window.location.search);
+            const adminParam = params.get('admin');
+            if (adminParam === ADMIN_SECRET_KEY) {
+                enterAdminUrlMode(false);
+            } else {
+                showUserOnlyMode();
+            }
+        }
+
+        function showUserOnlyMode() {
+            document.getElementById('user-app').classList.remove('hidden');
+            document.getElementById('admin-app').classList.add('hidden');
+            document.getElementById('admin-login-gate').classList.add('hidden');
+            document.getElementById('admin-header-controls').classList.add('hidden');
+
+            if (currentUserEmpId) {
+                const emp = employeeDB.find(e => e.empId === currentUserEmpId);
+                if (emp && emp.applied) {
+                    renderCompleteScreen(emp);
+                    showUserScreen('screen-complete');
+                }
+            }
+        }
+
+        function enterAdminUrlMode(updateUrl = true) {
+            if (updateUrl && window.history && window.history.pushState) {
+                const url = new URL(window.location.href);
+                url.searchParams.set('admin', ADMIN_SECRET_KEY);
+                window.history.pushState({}, '', url.toString());
+            }
+
+            document.getElementById('user-app').classList.add('hidden');
+            document.getElementById('admin-header-controls').classList.remove('hidden');
+
+            if (isAdminAuthenticated) {
+                document.getElementById('admin-login-gate').classList.add('hidden');
+                document.getElementById('admin-app').classList.remove('hidden');
+                autoSyncTrackingStatuses(true);
+                renderAdminDashboard();
+            } else {
+                document.getElementById('admin-app').classList.add('hidden');
+                document.getElementById('admin-login-gate').classList.remove('hidden');
+                const pwInput = document.getElementById('admin-password-input');
+                if (pwInput) {
+                    pwInput.value = '';
+                    setTimeout(() => pwInput.focus(), 60);
+                }
+            }
+        }
+
+        function exitAdminUrlMode() {
+            if (window.history && window.history.pushState) {
+                const url = new URL(window.location.href);
+                url.searchParams.delete('admin');
+                window.history.pushState({}, '', url.toString());
+            }
+            showUserOnlyMode();
+        }
+
+        function handleAdminLogin(event) {
+            event.preventDefault();
+            const pw = document.getElementById('admin-password-input').value;
+            if (pw === ADMIN_ACCESS_PW) {
+                isAdminAuthenticated = true;
+                document.getElementById('admin-login-gate').classList.add('hidden');
+                document.getElementById('admin-app').classList.remove('hidden');
+                autoSyncTrackingStatuses(true);
+                renderAdminDashboard();
+                showToast('관리자 보안 인증이 완료되었습니다.', 'success');
+            } else {
+                showToast('관리자 비밀번호가 일치하지 않습니다.', 'error');
+            }
+        }
+
+        function switchAppMode(mode) {
+            if (mode === 'admin') {
+                enterAdminUrlMode(true);
+            } else {
+                exitAdminUrlMode();
+            }
+        }
+
+        // 주소 검색 실행 (사용자 배송지 입력 화면용)
+        function execDaumPostcode() {
+            openPostcodeEmbed('deliv');
+        }
+
+        // 주소 검색 실행 (관리자 신청정보 수정 팝업용)
+        function execAdminDaumPostcode() {
+            openPostcodeEmbed('app-modal');
+        }
+
+        function openPostcodeEmbed(targetPrefix) {
+            currentPostcodeTargetPrefix = targetPrefix || 'deliv';
+            isPostcodeCompleted = false;
+
+            const modal = document.getElementById('postcode-embed-modal');
+            const queryInput = document.getElementById('standard-addr-query');
+
+            if (modal) modal.classList.remove('hidden');
+
+            if (queryInput) {
+                queryInput.value = '';
+                filterStandardAddresses('');
+                setTimeout(function() { queryInput.focus(); }, 60);
+            }
+        }
+
+        function filterStandardAddresses(keyword) {
+            const container = document.getElementById('standard-addr-results');
+            if (!container) return;
+
+            const q = String(keyword || '').trim().toLowerCase();
+            const matched = STANDARD_ADDRESS_LIST.filter(function(item) {
+                if (!q) return true;
+                return item.zonecode.indexOf(q) !== -1 ||
+                       item.road.toLowerCase().indexOf(q) !== -1 ||
+                       item.jibun.toLowerCase().indexOf(q) !== -1;
+            });
+
+            if (matched.length === 0) {
+                container.innerHTML =
+                    '<div class="p-6 text-center space-y-3">' +
+                        '<p class="text-xs text-zinc-500">검색된 기본 목록에 없는 주소입니다.<br>입력하신 검색어로 바로 적용하시겠습니까?</p>' +
+                        '<button type="button" onclick="applySelectedAddress(\'06000\', \'' + String(keyword || '').replace(/'/g, "\\'") + '\')" class="px-4 py-2 bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-bold rounded-lg transition">' +
+                            '\'' + String(keyword || '').replace(/</g, '&lt;') + '\' 주소로 바로 입력' +
+                        '</button>' +
+                    '</div>';
+                return;
+            }
+
+            let html = '';
+            matched.forEach(function(item) {
+                const safeRoad = item.road.replace(/'/g, "\\'");
+                html += '<button type="button" onclick="applySelectedAddress(\'' + item.zonecode + '\', \'' + safeRoad + '\')" class="w-full text-left px-4 py-3.5 hover:bg-blue-50/70 transition flex items-start justify-between gap-3 group">' +
+                    '<div class="space-y-1">' +
+                        '<div class="flex items-center gap-2">' +
+                            '<span class="px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-700 font-extrabold text-[11px]">' + item.zonecode + '</span>' +
+                            '<span class="text-[10px] font-bold text-[#0078ff]">도로명</span>' +
+                        '</div>' +
+                        '<p class="text-xs sm:text-sm font-bold text-zinc-900 group-hover:text-[#0078ff]">' + item.road + '</p>' +
+                        '<p class="text-[11px] text-zinc-500"><span class="inline-block px-1 bg-zinc-100 rounded text-[10px] mr-1">지번</span>' + item.jibun + '</p>' +
+                    '</div>' +
+                    '<span class="self-center px-2.5 py-1 rounded bg-zinc-900 text-white text-[11px] font-bold opacity-80 group-hover:opacity-100 shrink-0">선택</span>' +
+                '</button>';
+            });
+            container.innerHTML = html;
+        }
+
+        function applySelectedAddress(zonecode, fullAddress) {
+            isPostcodeCompleted = true;
+            const prefix = currentPostcodeTargetPrefix || 'deliv';
+            const zipEl = document.getElementById(prefix + '-zipcode');
+            const addr1El = document.getElementById(prefix + '-addr1');
+            const addr2El = document.getElementById(prefix + '-addr2');
+
+            if (zipEl) zipEl.value = zonecode;
+            if (addr1El) addr1El.value = fullAddress;
+
+            closePostcodeEmbed();
+            showToast('우편번호와 기본주소가 자동 입력되었습니다.', 'success');
+
+            if (addr2El) {
+                setTimeout(() => addr2El.focus(), 80);
+            }
+        }
+
+        function closePostcodeEmbed() {
+            const modal = document.getElementById('postcode-embed-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function closePostcodeEmbedOnBackdrop(event) {
+            if (event.target.id === 'postcode-embed-modal') {
+                closePostcodeEmbed();
+            }
+        }
+
+        // 4. 상단 모드 전환 (사용자 화면 / 관리자 페이지)
+        function switchAppMode(mode) {
+            const userApp = document.getElementById('user-app');
+            const adminApp = document.getElementById('admin-app');
+            const tabUser = document.getElementById('tab-user');
+            const tabAdmin = document.getElementById('tab-admin');
+
+            if (mode === 'user') {
+                userApp.classList.remove('hidden');
+                adminApp.classList.add('hidden');
+                tabUser.className = 'px-3 sm:px-4 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-all bg-white text-zinc-950 shadow-sm';
+                tabAdmin.className = 'px-3 sm:px-4 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-all text-zinc-400 hover:text-white';
+
+                if (currentUserEmpId) {
+                    const emp = employeeDB.find(e => e.empId === currentUserEmpId);
+                    if (emp && emp.applied) {
+                        renderCompleteScreen(emp);
+                        showUserScreen('screen-complete');
+                    }
+                }
+            } else {
+                userApp.classList.add('hidden');
+                adminApp.classList.remove('hidden');
+                tabAdmin.className = 'px-3 sm:px-4 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-all bg-white text-zinc-950 shadow-sm';
+                tabUser.className = 'px-3 sm:px-4 py-1.5 rounded-md text-xs sm:text-sm font-semibold transition-all text-zinc-400 hover:text-white';
+
+                autoSyncTrackingStatuses(true);
+                renderAdminDashboard();
+            }
+        }
+
+        // 5. 사용자 화면 네비게이션 및 스텝퍼 업데이트
+        function showUserScreen(screenId) {
+            const screens = [
+                'screen-auth',
+                'screen-hr-confirm',
+                'screen-hr-manual',
+                'screen-gift-select',
+                'screen-delivery',
+                'screen-complete'
+            ];
+            screens.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+
+            const target = document.getElementById(screenId);
+            if (target) target.classList.remove('hidden');
+
+            const stepper = document.getElementById('user-stepper');
+            if (screenId === 'screen-auth') {
+                stepper.classList.add('hidden');
+            } else {
+                stepper.classList.remove('hidden');
+                let step = 1;
+                if (screenId === 'screen-gift-select') step = 2;
+                else if (screenId === 'screen-delivery') step = 3;
+                else if (screenId === 'screen-complete') step = 4;
+                updateUserStepper(step);
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function updateUserStepper(activeStep) {
+            for (let i = 1; i <= 4; i++) {
+                const badge = document.getElementById(`step-badge-${i}`);
+                const circle = badge ? badge.querySelector('span:first-child') : null;
+                if (!badge || !circle) continue;
+
+                if (i < activeStep) {
+                    badge.className = 'flex items-center gap-2 text-emerald-600 font-bold';
+                    circle.className = 'w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs font-bold';
+                    circle.innerHTML = '<i class="fa-solid fa-check text-[10px]"></i>';
+                } else if (i === activeStep) {
+                    badge.className = 'flex items-center gap-2 text-zinc-950 font-bold';
+                    circle.className = 'w-6 h-6 rounded-full bg-zinc-950 text-white flex items-center justify-center text-xs font-bold';
+                    circle.textContent = i;
+                } else {
+                    badge.className = 'flex items-center gap-2 text-zinc-400 font-medium';
+                    circle.className = 'w-6 h-6 rounded-full bg-zinc-200 text-zinc-600 flex items-center justify-center text-xs font-bold';
+                    circle.textContent = i;
+                }
+
+                if (i < 4) {
+                    const line = document.getElementById(`step-line-${i}`);
+                    if (line) {
+                        line.className = i < activeStep
+                            ? 'flex-1 h-0.5 bg-emerald-600 mx-2 sm:mx-4'
+                            : 'flex-1 h-0.5 bg-zinc-200 mx-2 sm:mx-4';
+                    }
+                }
+            }
+        }
+
+        // 6. [SCR-U01] 본인 확인 및 샘플 계정 자동 채움
+        function fillSampleAuth(empId, phone) {
+            document.getElementById('auth-emp-id').value = empId;
+            document.getElementById('auth-phone').value = phone;
+            const privacyCb = document.getElementById('auth-privacy-agree');
+            if (privacyCb) privacyCb.checked = true;
+            showToast('샘플 계정 정보가 입력되었습니다. [본인 확인 및 다음]을 눌러주세요.', 'info');
+        }
+
+        function handleAuthSubmit(event) {
+            event.preventDefault();
+            const empId = document.getElementById('auth-emp-id').value.trim();
+            const phone = document.getElementById('auth-phone').value.trim();
+            const privacyAgreed = document.getElementById('auth-privacy-agree').checked;
+
+            if (!privacyAgreed) {
+                showToast('개인정보 수집·이용에 동의해 주세요.', 'warning');
+                return;
+            }
+
+            if (!empId || !phone) {
+                showToast('사번과 휴대폰 번호를 모두 입력해 주세요.', 'error');
+                return;
+            }
+
+            const matched = employeeDB.find(e => e.empId === empId && e.phone === phone);
+
+            if (matched) {
+                currentUserEmpId = matched.empId;
+                tempUserSession = { ...matched };
+
+                if (matched.applied) {
+                    showToast(`${matched.name}님의 기존 신청 내역을 불러왔습니다.`, 'success');
+                    renderCompleteScreen(matched);
+                    showUserScreen('screen-complete');
+                } else {
+                    document.getElementById('confirm-company').textContent = matched.company;
+                    document.getElementById('confirm-dept').textContent = matched.dept;
+                    document.getElementById('confirm-team').textContent = matched.team;
+                    document.getElementById('confirm-name').textContent = matched.name;
+                    document.getElementById('confirm-empid').textContent = matched.empId;
+                    document.getElementById('confirm-phone').textContent = matched.phone;
+                    showUserScreen('screen-hr-confirm');
+                }
+            } else {
+                tempUserSession = {
+                    company: '',
+                    dept: '',
+                    team: '',
+                    name: '',
+                    empId: empId,
+                    phone: phone,
+                    isManualHR: true
+                };
+                document.getElementById('auth-error-modal').classList.remove('hidden');
+            }
+        }
+
+        function closeAuthErrorModal() {
+            document.getElementById('auth-error-modal').classList.add('hidden');
+        }
+
+        function proceedManualFromErrorModal() {
+            closeAuthErrorModal();
+            goToManualHR();
+        }
+
+        function goToManualHR() {
+            if (tempUserSession) {
+                document.getElementById('manual-company').value = tempUserSession.company || '';
+                document.getElementById('manual-dept').value = tempUserSession.dept || '';
+                document.getElementById('manual-team').value = tempUserSession.team || '';
+                document.getElementById('manual-name').value = tempUserSession.name || '';
+                document.getElementById('manual-empid').value = tempUserSession.empId || '';
+                document.getElementById('manual-phone').value = tempUserSession.phone || '';
+            }
+            showUserScreen('screen-hr-manual');
+        }
+
+        function confirmHRAndNext() {
+            isEditingMode = null;
+            selectedGiftId = null;
+            prepareGiftSelectScreen();
+            showUserScreen('screen-gift-select');
+            openNoticeModal();
+        }
+
+        function submitManualHR(event) {
+            event.preventDefault();
+            const company = document.getElementById('manual-company').value.trim();
+            const dept = document.getElementById('manual-dept').value.trim();
+            const team = document.getElementById('manual-team').value.trim();
+            const name = document.getElementById('manual-name').value.trim();
+            const empId = document.getElementById('manual-empid').value.trim();
+            const phone = document.getElementById('manual-phone').value.trim();
+
+            tempUserSession = {
+                company,
+                dept,
+                team,
+                name,
+                empId,
+                phone,
+                applied: false,
+                giftId: null,
+                receiver: name,
+                receiverPhone: phone,
+                zipcode: '',
+                addr1: '',
+                addr2: '',
+                msg: '',
+                status: '미신청',
+                courier: '',
+                trackingNo: '',
+                isManualHR: true
+            };
+            currentUserEmpId = empId;
+            isEditingMode = null;
+            selectedGiftId = null;
+
+            prepareGiftSelectScreen();
+            showUserScreen('screen-gift-select');
+            openNoticeModal();
+        }
+
+        // 7. [SCR-U03] 선물 옵션 선택 화면 및 유의사항/상세 모달
+        function openNoticeModal() {
+            const modal = document.getElementById('gift-notice-modal');
+            if (modal) modal.classList.remove('hidden');
+        }
+
+        function closeNoticeModal() {
+            const modal = document.getElementById('gift-notice-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
+        function closeNoticeModalOnBackdrop(event) {
+            if (event.target.id === 'gift-notice-modal') closeNoticeModal();
+        }
+
+        function prepareGiftSelectScreen() {
+            const user = tempUserSession || employeeDB.find(e => e.empId === currentUserEmpId);
+            if (user) {
+                document.getElementById('summary-hr-text').textContent = `${user.name} (${user.team} / ${user.empId})`;
+            }
+
+            const editBadge = document.getElementById('edit-mode-badge-gift');
+            const nextBtnText = document.getElementById('btn-gift-next-text');
+            if (isEditingMode === 'option') {
+                editBadge.classList.remove('hidden');
+                nextBtnText.textContent = '변경 옵션 저장하기';
+            } else {
+                editBadge.classList.add('hidden');
+                nextBtnText.textContent = '다음 (배송지 입력)';
+            }
+
+            renderGiftCards();
+        }
+
+        function renderGiftCards() {
+            const grid = document.getElementById('gift-options-grid');
+            if (!grid) return;
+
+            grid.innerHTML = giftProducts.map(prod => {
+                const isSelected = Number(selectedGiftId) === Number(prod.id);
+                return `
+                    <div onclick="selectGiftOption(${prod.id})"
+                        class="group cursor-pointer rounded-xl border-2 transition-all overflow-hidden flex flex-col bg-white ${isSelected ? 'border-zinc-950 ring-2 ring-zinc-950/15 shadow-md' : 'border-zinc-200 hover:border-zinc-400'}">
+                        <div class="relative aspect-[4/5] bg-zinc-100 overflow-hidden">
+                            <img src="${prod.thumb}" alt="${prod.name}" onerror="this.src='https://placehold.co/400x500/27272a/ffffff?text=GIFT+ITEM'"
+                                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                            <button type="button" onclick="event.stopPropagation(); openDetailModal(${prod.id})"
+                                class="absolute bottom-3 right-3 px-2.5 py-1.5 rounded-lg bg-black/75 hover:bg-black text-white text-[11px] font-bold backdrop-blur-xs flex items-center gap-1 shadow">
+                                <i class="fa-solid fa-magnifying-glass-plus"></i> 상세보기
+                            </button>
+                            ${isSelected ? `
+                                <div class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-zinc-950 text-white text-[11px] font-extrabold flex items-center gap-1 shadow">
+                                    <i class="fa-solid fa-check text-[#0078ff]"></i> 선택됨
+                                </div>
+                            ` : ''}
+                        </div>
+                        <div class="p-4 flex-1 flex flex-col justify-between">
+                            <div>
+                                <span class="text-[10px] font-extrabold text-[#0078ff] uppercase tracking-wider">${prod.brand}</span>
+                                <h3 class="text-sm font-extrabold text-zinc-950 mt-0.5 leading-snug">${prod.name}</h3>
+                                <p class="text-xs text-zinc-500 mt-1 line-clamp-2">${prod.desc}</p>
+                            </div>
+                            <div class="mt-3 pt-2.5 border-t border-zinc-100 flex items-center justify-between">
+                                <span class="text-xs font-bold ${isSelected ? 'text-zinc-950' : 'text-zinc-400'}">
+                                    ${isSelected ? '선택 완료' : '클릭하여 선택'}
+                                </span>
+                                <span class="w-5 h-5 rounded-full border flex items-center justify-center ${isSelected ? 'border-zinc-950 bg-zinc-950 text-white' : 'border-zinc-300'}">
+                                    ${isSelected ? '<i class="fa-solid fa-check text-[10px]"></i>' : ''}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function selectGiftOption(prodId) {
+            selectedGiftId = prodId;
+            renderGiftCards();
+        }
+
+        function openDetailModal(prodId) {
+            const prod = giftProducts.find(p => Number(p.id) === Number(prodId));
+            if (!prod) return;
+            document.getElementById('modal-detail-brand').textContent = prod.brand;
+            document.getElementById('modal-detail-title').textContent = prod.name;
+            document.getElementById('modal-detail-img').src = prod.detail || prod.thumb;
+            document.getElementById('detail-modal').classList.remove('hidden');
+        }
+
+        function closeDetailModal() {
+            document.getElementById('detail-modal').classList.add('hidden');
+        }
+
+        function closeDetailModalOnBackdrop(event) {
+            if (event.target.id === 'detail-modal') closeDetailModal();
+        }
+
+        function handleGiftBack() {
+            if (isEditingMode === 'option') {
+                isEditingMode = null;
+                const emp = employeeDB.find(e => e.empId === currentUserEmpId);
+                if (emp) {
+                    renderCompleteScreen(emp);
+                    showUserScreen('screen-complete');
+                }
+                return;
+            }
+            if (tempUserSession && tempUserSession.isManualHR) {
+                showUserScreen('screen-hr-manual');
+            } else {
+                showUserScreen('screen-hr-confirm');
+            }
+        }
+
+        function handleGiftNext() {
+            if (!selectedGiftId) {
+                showToast('원하시는 선물 옵션 1가지를 선택해 주세요.', 'warning');
+                return;
+            }
+
+            if (isEditingMode === 'option') {
+                const emp = employeeDB.find(e => e.empId === currentUserEmpId);
+                if (emp) {
+                    emp.giftId = selectedGiftId;
+                    isEditingMode = null;
+                    showToast('선택하신 선물 옵션이 변경되었습니다.', 'success');
+                    renderCompleteScreen(emp);
+                    showUserScreen('screen-complete');
+                }
+                return;
+            }
+
+            prepareDeliveryScreen();
+            showUserScreen('screen-delivery');
+        }
+
+        // 8. [SCR-U04] 배송지 입력 및 저장
+        function prepareDeliveryScreen() {
+            const prod = giftProducts.find(p => Number(p.id) === Number(selectedGiftId));
+            if (prod) {
+                document.getElementById('delivery-gift-thumb').src = prod.thumb;
+                document.getElementById('delivery-gift-name').textContent = prod.name;
+            }
+
+            const emp = employeeDB.find(e => e.empId === currentUserEmpId) || tempUserSession;
+            const editBadge = document.getElementById('edit-mode-badge-delivery');
+
+            if (isEditingMode === 'delivery' && emp) {
+                editBadge.classList.remove('hidden');
+                document.getElementById('deliv-receiver').value = emp.receiver || emp.name || '';
+                document.getElementById('deliv-phone').value = emp.receiverPhone || emp.phone || '';
+                document.getElementById('deliv-zipcode').value = emp.zipcode || '';
+                document.getElementById('deliv-addr1').value = emp.addr1 || '';
+                document.getElementById('deliv-addr2').value = emp.addr2 || '';
+                document.getElementById('deliv-msg').value = emp.msg || '';
+            } else if (emp) {
+                editBadge.classList.add('hidden');
+                document.getElementById('deliv-receiver').value = emp.receiver || emp.name || '';
+                document.getElementById('deliv-phone').value = emp.receiverPhone || emp.phone || '';
+                document.getElementById('deliv-zipcode').value = emp.zipcode || '';
+                document.getElementById('deliv-addr1').value = emp.addr1 || '';
+                document.getElementById('deliv-addr2').value = emp.addr2 || '';
+                document.getElementById('deliv-msg').value = emp.msg || '';
+            }
+        }
+
+        function applyMsgPreset(val) {
+            if (val) {
+                document.getElementById('deliv-msg').value = val;
+            }
+        }
+
+        function handleDeliveryBack() {
+            if (isEditingMode === 'delivery') {
+                isEditingMode = null;
+                const emp = employeeDB.find(e => e.empId === currentUserEmpId);
+                if (emp) {
+                    renderCompleteScreen(emp);
+                    showUserScreen('screen-complete');
+                }
+                return;
+            }
+            showUserScreen('screen-gift-select');
+        }
+
+        function submitDeliveryForm(event) {
+            event.preventDefault();
+            const receiver = document.getElementById('deliv-receiver').value.trim();
+            const receiverPhone = document.getElementById('deliv-phone').value.trim();
+            const zipcode = document.getElementById('deliv-zipcode').value.trim();
+            const addr1 = document.getElementById('deliv-addr1').value.trim();
+            const addr2 = document.getElementById('deliv-addr2').value.trim();
+            const msg = document.getElementById('deliv-msg').value.trim();
+
+            if (!zipcode || !addr1) {
+                showToast('주소 검색 버튼을 눌러 기본주소를 입력해 주세요.', 'warning');
+                return;
+            }
+
+            let emp = employeeDB.find(e => e.empId === currentUserEmpId);
+            if (!emp && tempUserSession) {
+                emp = { ...tempUserSession };
+                employeeDB.push(emp);
+            }
+
+            if (emp) {
+                emp.applied = true;
+                emp.giftId = selectedGiftId || emp.giftId || 1;
+                emp.receiver = receiver;
+                emp.receiverPhone = receiverPhone;
+                emp.zipcode = zipcode;
+                emp.addr1 = addr1;
+                emp.addr2 = addr2;
+                emp.msg = msg;
+                if (!emp.status || emp.status === '미신청') {
+                    emp.status = '접수완료';
+                }
+
+                const wasEditing = isEditingMode === 'delivery';
+                isEditingMode = null;
+
+                showToast(wasEditing ? '수령지 정보가 변경되었습니다.' : '선물 신청이 정상적으로 완료되었습니다.', 'success');
+                renderCompleteScreen(emp);
+                showUserScreen('screen-complete');
+            }
+        }
+
+        // 9. [SCR-U05] 신청 완료 및 배송 진행 현황 화면 렌더링
+        function renderCompleteScreen(emp) {
+            if (!emp) return;
+            const status = emp.status || '접수완료';
+
+            // 배송 단계별 상단 배너 메시지 & 아이콘 변경
+            const iconBox = document.getElementById('comp-status-icon-box');
+            const iconEl = document.getElementById('comp-status-icon');
+            const mainTitle = document.getElementById('comp-main-title');
+            const subDesc = document.getElementById('comp-sub-desc');
+
+            if (status === '접수완료') {
+                iconBox.className = 'w-14 h-14 rounded-full bg-zinc-950 text-white flex items-center justify-center mx-auto mb-4 text-2xl shadow-sm';
+                iconEl.className = 'fa-solid fa-check';
+                mainTitle.textContent = '완료되었습니다.';
+                subDesc.textContent = '임직원 선물 신청이 정상적으로 접수되었습니다. 아래에서 신청 내역 확인 및 수정이 가능합니다.';
+            } else if (status === '접수마감') {
+                iconBox.className = 'w-14 h-14 rounded-full bg-amber-600 text-white flex items-center justify-center mx-auto mb-4 text-2xl shadow-sm';
+                iconEl.className = 'fa-solid fa-box-archive';
+                mainTitle.textContent = '접수가 마감되었습니다.';
+                subDesc.textContent = '신청 기한이 마감되어 상품 출고 준비가 진행 중입니다. (옵션 및 수령지 변경 불가)';
+            } else if (status === '배송중') {
+                iconBox.className = 'w-14 h-14 rounded-full bg-[#0078ff] text-white flex items-center justify-center mx-auto mb-4 text-2xl shadow-sm';
+                iconEl.className = 'fa-solid fa-truck-fast';
+                mainTitle.textContent = '상품이 배송중입니다.';
+                subDesc.textContent = '등록된 택배사 및 송장번호를 통해 실시간 배송 현황을 확인하실 수 있습니다.';
+            } else if (status === '배송완료') {
+                iconBox.className = 'w-14 h-14 rounded-full bg-emerald-600 text-white flex items-center justify-center mx-auto mb-4 text-2xl shadow-sm';
+                iconEl.className = 'fa-solid fa-gift';
+                mainTitle.textContent = '배송이 완료되었습니다.';
+                subDesc.textContent = '신청하신 임직원 선물이 수령지에 안전하게 전달되었습니다.';
+            }
+
+            // 수정 가능 여부 제어 (접수완료 단계에서만 수정 허용)
+            const canEdit = status === '접수완료';
+            const btnOption = document.getElementById('btn-edit-option');
+            const btnDelivery = document.getElementById('btn-edit-delivery');
+            const lockNotice = document.getElementById('edit-locked-notice');
+
+            if (canEdit) {
+                btnOption.disabled = false;
+                btnDelivery.disabled = false;
+                btnOption.classList.remove('opacity-40', 'cursor-not-allowed');
+                btnDelivery.classList.remove('opacity-40', 'cursor-not-allowed');
+                lockNotice.classList.add('hidden');
+            } else {
+                btnOption.disabled = true;
+                btnDelivery.disabled = true;
+                btnOption.classList.add('opacity-40', 'cursor-not-allowed');
+                btnDelivery.classList.add('opacity-40', 'cursor-not-allowed');
+                lockNotice.classList.remove('hidden');
+            }
+
+            // 4단계 스테퍼 업데이트
+            const stepMap = { '접수완료': 1, '접수마감': 2, '배송중': 3, '배송완료': 4 };
+            const currentStep = stepMap[status] || 1;
+            const progressWidths = { 1: '0%', 2: '33.3%', 3: '66.6%', 4: '100%' };
+            document.getElementById('delivery-progress-bar').style.width = progressWidths[currentStep];
+
+            for (let i = 1; i <= 4; i++) {
+                const dot = document.getElementById(`status-dot-${i}`);
+                const label = document.getElementById(`status-label-${i}`);
+                if (i <= currentStep) {
+                    dot.className = 'w-8 h-8 rounded-full bg-zinc-950 text-white flex items-center justify-center text-xs font-bold shadow';
+                    label.className = 'text-[11px] sm:text-xs font-bold text-zinc-950 mt-2';
+                } else {
+                    dot.className = 'w-8 h-8 rounded-full bg-zinc-200 text-zinc-500 flex items-center justify-center text-xs font-bold';
+                    label.className = 'text-[11px] sm:text-xs font-medium text-zinc-500 mt-2';
+                }
+            }
+
+            // 배송상태 / 택배사 / 송장번호 버튼 동기화
+            const statusBadge = document.getElementById('comp-ship-status');
+            statusBadge.textContent = status;
+            const badgeColors = {
+                '접수완료': 'bg-zinc-900 text-white',
+                '접수마감': 'bg-amber-600 text-white',
+                '배송중': 'bg-[#0078ff] text-white',
+                '배송완료': 'bg-emerald-600 text-white'
+            };
+            statusBadge.className = `inline-block mt-1 px-2.5 py-0.5 rounded text-xs font-bold ${badgeColors[status] || 'bg-zinc-900 text-white'}`;
+
+            document.getElementById('comp-courier').textContent = emp.courier || '-';
+            const trackBtn = document.getElementById('comp-tracking-btn');
+            if (emp.trackingNo) {
+                trackBtn.textContent = emp.trackingNo;
+                trackBtn.className = 'mt-1 text-xs sm:text-sm font-extrabold text-[#0078ff] underline hover:text-blue-700 cursor-pointer';
+            } else {
+                trackBtn.textContent = '등록 대기중';
+                trackBtn.className = 'mt-1 text-xs sm:text-sm font-bold text-zinc-400 cursor-default';
+            }
+
+            // 상품 및 신청자/수령지 상세 정보
+            const prod = giftProducts.find(p => Number(p.id) === Number(emp.giftId)) || giftProducts[0];
+            if (prod) {
+                document.getElementById('comp-gift-img').src = prod.thumb;
+                document.getElementById('comp-gift-title').textContent = prod.name;
+                document.getElementById('comp-gift-desc').textContent = prod.desc;
+            }
+
+            document.getElementById('comp-hr-org').textContent = `${emp.company} / ${emp.dept} / ${emp.team}`;
+            document.getElementById('comp-hr-name').textContent = `${emp.name} (${emp.empId})`;
+            document.getElementById('comp-hr-phone').textContent = emp.phone;
+
+            document.getElementById('comp-deliv-name').textContent = emp.receiver || '-';
+            document.getElementById('comp-deliv-phone').textContent = emp.receiverPhone || '-';
+            document.getElementById('comp-deliv-addr').textContent = emp.zipcode ? `[${emp.zipcode}] ${emp.addr1} ${emp.addr2}` : '-';
+            document.getElementById('comp-deliv-msg').textContent = emp.msg || '-';
+        }
+
+        function startEditOption() {
+            const emp = employeeDB.find(e => e.empId === currentUserEmpId);
+            if (!emp || emp.status !== '접수완료') return;
+            isEditingMode = 'option';
+            selectedGiftId = emp.giftId;
+            prepareGiftSelectScreen();
+            showUserScreen('screen-gift-select');
+        }
+
+        function startEditDelivery() {
+            const emp = employeeDB.find(e => e.empId === currentUserEmpId);
+            if (!emp || emp.status !== '접수완료') return;
+            isEditingMode = 'delivery';
+            selectedGiftId = emp.giftId;
+            prepareDeliveryScreen();
+            showUserScreen('screen-delivery');
+        }
+
+        function logoutUser() {
+            currentUserEmpId = null;
+            tempUserSession = null;
+            selectedGiftId = null;
+            isEditingMode = null;
+            document.getElementById('auth-emp-id').value = '';
+            document.getElementById('auth-phone').value = '';
+            showUserScreen('screen-auth');
+        }
+
+        // 10. 송장번호 클릭 시 실시간 배송 추적 팝업
+        function openTrackingPopup(empId) {
+            const emp = employeeDB.find(e => e.empId === empId);
+            if (!emp || !emp.trackingNo) {
+                showToast('아직 송장번호가 등록되지 않았습니다.', 'info');
+                return;
+            }
+
+            autoSyncTrackingStatuses(true);
+
+            document.getElementById('track-modal-courier').textContent = emp.courier || '지정택배사';
+            document.getElementById('track-modal-no').textContent = emp.trackingNo;
+            document.getElementById('track-modal-status').textContent = emp.status;
+            document.getElementById('track-modal-receiver').textContent = emp.receiver || emp.name;
+            document.getElementById('track-modal-addr').textContent = `[${emp.zipcode}] ${emp.addr1} ${emp.addr2}`;
+
+            const isCompleted = emp.status === '배송완료';
+            const steps = [
+                { time: '09.14 14:20', title: '상품 인수 / 집하처리', desc: '물류센터에서 택배사 집하가 완료되었습니다.', done: true },
+                { time: '09.14 23:10', title: '간선상차 (허브터미널 이동)', desc: '중앙 물류 허브로 이동 중입니다.', done: true },
+                { time: '09.15 08:40', title: '배송출발', desc: '담당 배송기사님이 배송지로 출발했습니다.', done: true },
+                { time: isCompleted ? '09.15 15:12' : '예정', title: '배송완료', desc: isCompleted ? '수령인(문 앞) 전달이 완료되었습니다.' : '금일 중 도착 예정입니다.', done: isCompleted }
+            ];
+
+            document.getElementById('track-modal-timeline').innerHTML = steps.map(s => `
+                <div class="relative">
+                    <span class="absolute -left-[21px] top-1 w-3 h-3 rounded-full ${s.done ? 'bg-[#0078ff] ring-4 ring-blue-50' : 'bg-zinc-300'}"></span>
+                    <div class="flex items-center justify-between">
+                        <p class="text-xs font-extrabold ${s.done ? 'text-zinc-950' : 'text-zinc-400'}">${s.title}</p>
+                        <span class="text-[11px] text-zinc-400 font-medium">${s.time}</span>
+                    </div>
+                    <p class="text-[11px] ${s.done ? 'text-zinc-600' : 'text-zinc-400'} mt-0.5">${s.desc}</p>
+                </div>
+            `).join('');
+
+            document.getElementById('tracking-detail-modal').classList.remove('hidden');
+        }
+
+        function closeTrackingPopup() {
+            document.getElementById('tracking-detail-modal').classList.add('hidden');
+        }
+
+        function closeTrackingPopupOnBackdrop(event) {
+            if (event.target.id === 'tracking-detail-modal') closeTrackingPopup();
+        }
+
+        // 자동 송장 추적 상태 동기화 (송장번호 끝자리 기준 시뮬레이션)
+        function autoSyncTrackingStatuses(silent = false) {
+            let updatedCount = 0;
+            employeeDB.forEach(emp => {
+                if (emp.applied && emp.courier && emp.trackingNo) {
+                    const cleanNo = String(emp.trackingNo).replace(/[^0-9]/g, '');
+                    // 끝자리가 '1'로 끝나면 배송완료로 자동 판별, 그 외 송장 등록 건은 배송중 유지
+                    if (cleanNo.endsWith('1') && emp.status !== '배송완료') {
+                        emp.status = '배송완료';
+                        updatedCount++;
+                    } else if (emp.status === '접수완료' || emp.status === '접수마감') {
+                        emp.status = '배송중';
+                        updatedCount++;
+                    }
+                }
+            });
+            if (!silent && updatedCount > 0) {
+                showToast(`송장 조회 결과 ${updatedCount}건의 배송상태가 자동 반영되었습니다.`, 'success');
+            }
+        }
+
+        // 11. 관리자 페이지 대시보드 및 신청자 관리
+        function switchAdminSubTab(tab) {
+            const viewOrders = document.getElementById('admin-view-orders');
+            const viewProducts = document.getElementById('admin-view-products');
+            const btnOrders = document.getElementById('admin-subtab-orders');
+            const btnProducts = document.getElementById('admin-subtab-products');
+
+            if (tab === 'orders') {
+                viewOrders.classList.remove('hidden');
+                viewProducts.classList.add('hidden');
+                btnOrders.className = 'px-4 py-2 rounded-lg text-xs font-bold bg-zinc-900 text-white shadow-xs transition';
+                btnProducts.className = 'px-4 py-2 rounded-lg text-xs font-bold text-zinc-600 hover:bg-zinc-100 transition';
+                renderAdminDashboard();
+            } else {
+                viewOrders.classList.add('hidden');
+                viewProducts.classList.remove('hidden');
+                btnProducts.className = 'px-4 py-2 rounded-lg text-xs font-bold bg-zinc-900 text-white shadow-xs transition';
+                btnOrders.className = 'px-4 py-2 rounded-lg text-xs font-bold text-zinc-600 hover:bg-zinc-100 transition';
+                renderAdminProductList();
+            }
+        }
+
+        function renderAdminDashboard() {
+            const total = employeeDB.length;
+            const applied = employeeDB.filter(e => e.applied).length;
+            const unapplied = total - applied;
+            const shipping = employeeDB.filter(e => e.status === '배송중' || e.status === '배송완료').length;
+
+            document.getElementById('kpi-total').textContent = `${total}명`;
+            document.getElementById('kpi-applied').textContent = `${applied}명`;
+            document.getElementById('kpi-unapplied').textContent = `${unapplied}명`;
+            document.getElementById('kpi-shipping').textContent = `${shipping}명`;
+
+            renderAdminTable();
+        }
+
+        function setAdminFilter(filter) {
+            currentAdminFilter = filter;
+            document.querySelectorAll('.admin-filter-btn').forEach(btn => {
+                btn.className = 'admin-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-100 text-zinc-600 hover:bg-zinc-200';
+            });
+            if (event && event.target) {
+                event.target.className = 'admin-filter-btn active px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-950 text-white';
+            }
+            renderAdminTable();
+        }
+
+        function renderAdminTable() {
+            const tbody = document.getElementById('admin-table-body');
+            if (!tbody) return;
+
+            const keyword = (document.getElementById('admin-search-input').value || '').trim().toLowerCase();
+
+            const filtered = employeeDB.filter(emp => {
+                if (currentAdminFilter === 'UNAPPLIED' && emp.applied) return false;
+                if (currentAdminFilter !== 'ALL' && currentAdminFilter !== 'UNAPPLIED' && emp.status !== currentAdminFilter) return false;
+
+                if (keyword) {
+                    const targetStr = `${emp.company} ${emp.dept} ${emp.team} ${emp.name} ${emp.empId}`.toLowerCase();
+                    if (!targetStr.includes(keyword)) return false;
+                }
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-zinc-400 text-xs">조건에 해당하는 내역이 없습니다.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(emp => {
+                const prod = giftProducts.find(p => Number(p.id) === Number(emp.giftId));
+                const statusColors = {
+                    '미신청': 'bg-rose-50 text-rose-600 border-rose-200',
+                    '접수완료': 'bg-blue-50 text-[#0078ff] border-blue-200',
+                    '접수마감': 'bg-amber-50 text-amber-700 border-amber-200',
+                    '배송중': 'bg-indigo-50 text-indigo-700 border-indigo-200',
+                    '배송완료': 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                };
+
+                return `
+                    <tr onclick="openAdminApplicantModal('${emp.empId}')" class="hover:bg-zinc-50 transition cursor-pointer">
+                        <td class="py-3.5 px-4">
+                            <span class="px-2 py-0.5 rounded border text-[11px] font-bold ${statusColors[emp.status] || 'bg-zinc-100 text-zinc-700'}">
+                                ${emp.status}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 text-xs text-zinc-600">${emp.company} / ${emp.dept} / ${emp.team}</td>
+                        <td class="py-3.5 px-4 font-bold text-zinc-950">
+                            <span class="underline decoration-zinc-300 hover:decoration-zinc-900">${emp.name}</span>
+                            <span class="text-zinc-400 font-normal text-xs ml-1">(${emp.empId})</span>
+                        </td>
+                        <td class="py-3.5 px-4 text-xs text-zinc-600">${emp.phone}</td>
+                        <td class="py-3.5 px-4 text-xs font-semibold text-zinc-900">${prod ? prod.name : '-'}</td>
+                        <td class="py-3.5 px-4 text-xs text-zinc-600 max-w-xs truncate">
+                            ${emp.applied ? `<strong class="text-zinc-800">${emp.receiver}</strong> · [${emp.zipcode}] ${emp.addr1} ${emp.addr2}` : '-'}
+                        </td>
+                        <td class="py-3.5 px-4 text-xs" onclick="event.stopPropagation()">
+                            ${emp.trackingNo
+                                ? `<button type="button" onclick="openTrackingPopup('${emp.empId}')" class="text-[#0078ff] font-bold underline hover:text-blue-700">${emp.courier} · ${emp.trackingNo}</button>`
+                                : '<span class="text-zinc-400">-</span>'}
+                        </td>
+                        <td class="py-3.5 px-4 text-center" onclick="event.stopPropagation()">
+                            <button type="button" onclick="openAdminApplicantModal('${emp.empId}')" class="px-2.5 py-1 rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-bold transition">
+                                수정
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // 관리자 신청자 클릭 시 전체 신청정보 수정 팝업
+        function openAdminApplicantModal(empId) {
+            const emp = employeeDB.find(e => e.empId === empId);
+            if (!emp) return;
+
+            document.getElementById('app-modal-empid').value = emp.empId;
+            document.getElementById('app-modal-company').textContent = emp.company;
+            document.getElementById('app-modal-dept').textContent = `${emp.dept} / ${emp.team}`;
+            document.getElementById('app-modal-name').textContent = `${emp.name} (${emp.empId})`;
+
+            const giftSelect = document.getElementById('app-modal-gift');
+            giftSelect.innerHTML = giftProducts.map(p =>
+                `<option value="${p.id}" ${Number(emp.giftId) === Number(p.id) ? 'selected' : ''}>${p.name}</option>`
+            ).join('');
+
+            document.getElementById('app-modal-receiver').value = emp.receiver || emp.name || '';
+            document.getElementById('app-modal-phone').value = emp.receiverPhone || emp.phone || '';
+            document.getElementById('app-modal-zipcode').value = emp.zipcode || '';
+            document.getElementById('app-modal-addr1').value = emp.addr1 || '';
+            document.getElementById('app-modal-addr2').value = emp.addr2 || '';
+            document.getElementById('app-modal-msg').value = emp.msg || '';
+
+            document.getElementById('app-modal-status').value = emp.applied ? emp.status : '접수완료';
+            document.getElementById('app-modal-courier').value = emp.courier || '';
+            document.getElementById('app-modal-tracking').value = emp.trackingNo || '';
+
+            document.getElementById('admin-applicant-modal').classList.remove('hidden');
+        }
+
+        function closeAdminApplicantModal() {
+            document.getElementById('admin-applicant-modal').classList.add('hidden');
+        }
+
+        function closeAdminApplicantModalOnBackdrop(event) {
+            if (event.target.id === 'admin-applicant-modal') closeAdminApplicantModal();
+        }
+
+        function saveAdminApplicantModal(event) {
+            event.preventDefault();
+            const empId = document.getElementById('app-modal-empid').value;
+            const emp = employeeDB.find(e => e.empId === empId);
+            if (!emp) return;
+
+            emp.applied = true;
+            emp.giftId = Number(document.getElementById('app-modal-gift').value);
+            emp.receiver = document.getElementById('app-modal-receiver').value.trim();
+            emp.receiverPhone = document.getElementById('app-modal-phone').value.trim();
+            emp.zipcode = document.getElementById('app-modal-zipcode').value.trim();
+            emp.addr1 = document.getElementById('app-modal-addr1').value.trim();
+            emp.addr2 = document.getElementById('app-modal-addr2').value.trim();
+            emp.msg = document.getElementById('app-modal-msg').value.trim();
+            emp.status = document.getElementById('app-modal-status').value;
+            emp.courier = document.getElementById('app-modal-courier').value;
+            emp.trackingNo = document.getElementById('app-modal-tracking').value.trim();
+
+            if (emp.courier && emp.trackingNo && (emp.status === '접수완료' || emp.status === '접수마감')) {
+                emp.status = '배송중';
+            }
+            autoSyncTrackingStatuses(true);
+
+            closeAdminApplicantModal();
+            renderAdminDashboard();
+            showToast(`${emp.name}(${emp.empId})님의 신청정보가 저장되었습니다.`, 'success');
+        }
+
+        // 관리자 상단 4대 액션 버튼 기능
+        function bulkCloseReception() {
+            let count = 0;
+            employeeDB.forEach(emp => {
+                if (emp.applied && emp.status === '접수완료') {
+                    emp.status = '접수마감';
+                    count++;
+                }
+            });
+            renderAdminDashboard();
+            showToast(count > 0 ? `접수완료 상태 ${count}건이 일괄 '접수마감' 처리되었습니다.` : '접수마감으로 전환할 접수완료 건이 없습니다.', count > 0 ? 'success' : 'info');
+        }
+
+        function downloadInvoiceExcel() {
+            const rows = employeeDB.filter(e => e.applied).map(emp => {
+                const prod = giftProducts.find(p => Number(p.id) === Number(emp.giftId));
+                return {
+                    '사번': emp.empId,
+                    '신청자명': emp.name,
+                    '회사': emp.company,
+                    '부서': emp.dept,
+                    '선택선물': prod ? prod.name : '',
+                    '수령자명': emp.receiver,
+                    '수령자연락처': emp.receiverPhone,
+                    '우편번호': emp.zipcode,
+                    '기본주소': emp.addr1,
+                    '상세주소': emp.addr2,
+                    '배송메시지': emp.msg,
+                    '택배사': emp.courier || '',
+                    '송장번호': emp.trackingNo || ''
+                };
+            });
+
+            if (typeof XLSX === 'undefined') {
+                showToast('엑셀 라이브러리를 불러오는 중입니다.', 'warning');
+                return;
+            }
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, '송장출력용');
+            XLSX.writeFile(wb, 'JW임직원선물_송장출력용.xlsx');
+            showToast('송장출력용 엑셀 파일이 다운로드되었습니다.', 'success');
+        }
+
+        function openExcelUploadModal() {
+            document.getElementById('excel-upload-modal').classList.remove('hidden');
+        }
+
+        function closeExcelUploadModal() {
+            document.getElementById('excel-upload-modal').classList.add('hidden');
+        }
+
+        function downloadTrackingTemplateExcel() {
+            const sample = [
+                { '사번': '202602', '택배사': 'CJ대한통운', '송장번호': '658900001112' }
+            ];
+            const ws = XLSX.utils.json_to_sheet(sample);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, '송장업로드양식');
+            XLSX.writeFile(wb, '송장번호_일괄업로드_양식.xlsx');
+        }
+
+        function handleExcelFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const data = new Uint8Array(e.target.result);
+                const wb = XLSX.read(data, { type: 'array' });
+                const sheet = wb.Sheets[wb.SheetNames[0]];
+                const json = XLSX.utils.sheet_to_json(sheet);
+                let updated = 0;
+
+                json.forEach(row => {
+                    const empId = String(row['사번'] || '').trim();
+                    const courier = String(row['택배사'] || '').trim();
+                    const trackingNo = String(row['송장번호'] || '').trim();
+                    const emp = employeeDB.find(item => item.empId === empId);
+                    if (emp && trackingNo) {
+                        emp.applied = true;
+                        emp.courier = courier || 'CJ대한통운';
+                        emp.trackingNo = trackingNo;
+                        emp.status = '배송중';
+                        updated++;
+                    }
+                });
+
+                autoSyncTrackingStatuses(true);
+                closeExcelUploadModal();
+                renderAdminDashboard();
+                showToast(`총 ${updated}건의 송장번호가 일괄 반영되었습니다.`, 'success');
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function simulateBatchTrackingUpload() {
+            let count = 0;
+            employeeDB.forEach((emp, idx) => {
+                if (emp.applied && !emp.trackingNo) {
+                    emp.courier = 'CJ대한통운';
+                    emp.trackingNo = '6589100020' + (idx + 1);
+                    emp.status = '배송중';
+                    count++;
+                }
+            });
+            autoSyncTrackingStatuses(true);
+            closeExcelUploadModal();
+            renderAdminDashboard();
+            showToast(count > 0 ? `샘플 송장 ${count}건이 일괄 반영되었습니다.` : '미등록 송장 건이 없습니다.', 'success');
+        }
+
+        function openEmpUploadModal() {
+            document.getElementById('emp-upload-modal').classList.remove('hidden');
+        }
+
+        function closeEmpUploadModal() {
+            document.getElementById('emp-upload-modal').classList.add('hidden');
+        }
+
+        function downloadEmployeeTemplateExcel() {
+            const sample = [
+                { '회사': 'JW중외제약', '부서': '연구본부', '팀명': '신약연구팀', '이름': '홍길동', '사번': '202610', '연락처': '010-7777-8888' }
+            ];
+            const ws = XLSX.utils.json_to_sheet(sample);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, '임직원명단양식');
+            XLSX.writeFile(wb, '임직원_명단_업로드_양식.xlsx');
+        }
+
+        function handleEmployeeExcelUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const data = new Uint8Array(e.target.result);
+                const wb = XLSX.read(data, { type: 'array' });
+                const sheet = wb.Sheets[wb.SheetNames[0]];
+                const json = XLSX.utils.sheet_to_json(sheet);
+                let added = 0;
+
+                json.forEach(row => {
+                    const empId = String(row['사번'] || '').trim();
+                    if (!empId) return;
+                    const existing = employeeDB.find(item => item.empId === empId);
+                    if (existing) {
+                        existing.company = row['회사'] || existing.company;
+                        existing.dept = row['부서'] || existing.dept;
+                        existing.team = row['팀명'] || existing.team;
+                        existing.name = row['이름'] || existing.name;
+                        existing.phone = row['연락처'] || existing.phone;
+                    } else {
+                        employeeDB.push({
+                            company: row['회사'] || 'JW홀딩스',
+                            dept: row['부서'] || '-',
+                            team: row['팀명'] || '-',
+                            name: row['이름'] || '임직원',
+                            empId: empId,
+                            phone: row['연락처'] || '010-0000-0000',
+                            applied: false,
+                            giftId: null,
+                            receiver: '',
+                            receiverPhone: '',
+                            zipcode: '',
+                            addr1: '',
+                            addr2: '',
+                            msg: '',
+                            status: '미신청',
+                            courier: '',
+                            trackingNo: '',
+                            isManualHR: false
+                        });
+                        added++;
+                    }
+                });
+                closeEmpUploadModal();
+                renderAdminDashboard();
+                showToast(`임직원 명단 업로드 완료 (신규 ${added}명 추가)`, 'success');
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function simulateEmployeeBatchUpload() {
+            const samples = [
+                { company: 'JW홀딩스', dept: '재무본부', team: '회계팀', name: '강하늘', empId: '202611', phone: '010-6111-2222' },
+                { company: 'JW중외제약', dept: '개발본부', team: '임상개발팀', name: '한지민', empId: '202612', phone: '010-6222-3333' },
+                { company: 'JW생활건강', dept: '커머스본부', team: '이커머스팀', name: '송중기', empId: '202613', phone: '010-6333-4444' }
+            ];
+            let count = 0;
+            samples.forEach(s => {
+                if (!employeeDB.some(e => e.empId === s.empId)) {
+                    employeeDB.push({
+                        ...s,
+                        applied: false,
+                        giftId: null,
+                        receiver: '',
+                        receiverPhone: '',
+                        zipcode: '',
+                        addr1: '',
+                        addr2: '',
+                        msg: '',
+                        status: '미신청',
+                        courier: '',
+                        trackingNo: '',
+                        isManualHR: false
+                    });
+                    count++;
+                }
+            });
+            closeEmpUploadModal();
+            renderAdminDashboard();
+            showToast(`샘플 임직원 ${count}명이 명단에 추가되었습니다.`, 'success');
+        }
+
+        // 12. 관리자 상품 등록/수정/삭제
+        function renderAdminProductList() {
+            const tbody = document.getElementById('admin-product-list-body');
+            document.getElementById('admin-product-count').textContent = giftProducts.length;
+            if (!tbody) return;
+
+            tbody.innerHTML = giftProducts.map(prod => `
+                <tr class="hover:bg-zinc-50">
+                    <td class="py-3 px-5">
+                        <img src="${prod.thumb}" alt="${prod.name}" class="w-12 h-14 rounded-lg object-cover border border-zinc-200">
+                    </td>
+                    <td class="py-3 px-5 font-extrabold text-[#0078ff] text-xs">${prod.brand}</td>
+                    <td class="py-3 px-5">
+                        <p class="font-bold text-zinc-950">${prod.name}</p>
+                        <p class="text-xs text-zinc-500 mt-0.5">${prod.desc}</p>
+                    </td>
+                    <td class="py-3 px-5 text-center space-x-1.5">
+                        <button type="button" onclick="openProductFormModal(${prod.id})" class="px-2.5 py-1.5 rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-bold">수정</button>
+                        <button type="button" onclick="deleteProduct(${prod.id})" class="px-2.5 py-1.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold">삭제</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function openProductFormModal(prodId = null) {
+            const title = document.getElementById('product-modal-title');
+            const editId = document.getElementById('prod-edit-id');
+            if (prodId) {
+                const prod = giftProducts.find(p => Number(p.id) === Number(prodId));
+                if (!prod) return;
+                title.textContent = '선물 상품 수정';
+                editId.value = prod.id;
+                document.getElementById('prod-brand').value = prod.brand;
+                document.getElementById('prod-name').value = prod.name;
+                document.getElementById('prod-desc').value = prod.desc;
+                tempProdThumb = prod.thumb;
+                tempProdDetail = prod.detail;
+            } else {
+                title.textContent = '신규 선물 상품 등록';
+                editId.value = '';
+                document.getElementById('prod-brand').value = '';
+                document.getElementById('prod-name').value = '';
+                document.getElementById('prod-desc').value = '';
+                tempProdThumb = 'https://placehold.co/400x500/18181b/ffffff?text=NEW+GIFT';
+                tempProdDetail = 'https://placehold.co/800x1200/18181b/ffffff?text=NEW+GIFT+DETAIL';
+            }
+            document.getElementById('prod-thumb-preview').src = tempProdThumb;
+            document.getElementById('prod-detail-preview').src = tempProdDetail;
+            document.getElementById('product-form-modal').classList.remove('hidden');
+        }
+
+        function closeProductFormModal() {
+            document.getElementById('product-form-modal').classList.add('hidden');
+        }
+
+        function handleProductImageUpload(event, target) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const url = URL.createObjectURL(file);
+            if (target === 'thumb') {
+                tempProdThumb = url;
+                document.getElementById('prod-thumb-preview').src = url;
+            } else {
+                tempProdDetail = url;
+                document.getElementById('prod-detail-preview').src = url;
+            }
+        }
+
+        function saveProductForm(event) {
+            event.preventDefault();
+            const editId = document.getElementById('prod-edit-id').value;
+            const brand = document.getElementById('prod-brand').value.trim();
+            const name = document.getElementById('prod-name').value.trim();
+            const desc = document.getElementById('prod-desc').value.trim();
+
+            if (editId) {
+                const prod = giftProducts.find(p => Number(p.id) === Number(editId));
+                if (prod) {
+                    prod.brand = brand;
+                    prod.name = name;
+                    prod.desc = desc;
+                    prod.thumb = tempProdThumb;
+                    prod.detail = tempProdDetail;
+                }
+                showToast('선물 상품 정보가 수정되었습니다.', 'success');
+            } else {
+                const nextId = giftProducts.length ? Math.max(...giftProducts.map(p => p.id)) + 1 : 1;
+                giftProducts.push({
+                    id: nextId,
+                    brand,
+                    name,
+                    desc,
+                    thumb: tempProdThumb,
+                    detail: tempProdDetail
+                });
+                showToast('신규 선물 상품이 등록되었습니다.', 'success');
+            }
+
+            closeProductFormModal();
+            renderAdminProductList();
+            renderGiftCards();
+        }
+
+        function deleteProduct(prodId) {
+            if (giftProducts.length <= 1) {
+                showToast('최소 1개 이상의 선물 상품이 유지되어야 합니다.', 'warning');
+                return;
+            }
+            giftProducts = giftProducts.filter(p => Number(p.id) !== Number(prodId));
+            renderAdminProductList();
+            renderGiftCards();
+            showToast('상품이 삭제되었습니다.', 'info');
+        }
+
+        // 초기 실행
+        window.addEventListener('DOMContentLoaded', () => {
+            autoSyncTrackingStatuses(true);
+            renderAdminDashboard();
+            renderAdminProductList();
+            checkInitialRouteMode();
+        });
+    </script>
+
+    <!-- 클라우드 DB 실시간 동기화 모듈 -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'jw-gift-2027';
+        const rawConfig = typeof __firebase_config !== 'undefined' ? __firebase_config : null;
+
+        let db = null;
+        let auth = null;
+        let currentCloudUser = null;
+        let isInitialSeedDone = false;
+
+        async function initCloudSync() {
+            if (!rawConfig) {
+                console.info('로컬/단독 실행 모드: 클라우드 설정이 감지되지 않아 인메모리 모드로 동작합니다.');
+                return;
+            }
+
+            try {
+                const firebaseConfig = typeof rawConfig === 'string' ? JSON.parse(rawConfig) : rawConfig;
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    currentCloudUser = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    currentCloudUser = cred.user;
+                }
+
+                if (!currentCloudUser) return;
+
+                const empColRef = collection(db, 'artifacts', appId, 'public', 'data', 'employees');
+                const prodColRef = collection(db, 'artifacts', appId, 'public', 'data', 'products');
+
+                // 1) 선물 상품 실시간 구독
+                onSnapshot(prodColRef, async (snapshot) => {
+                    if (snapshot.empty && !isInitialSeedDone) {
+                        for (const p of giftProducts) {
+                            await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'products', String(p.id)), p);
+                        }
+                        return;
+                    }
+                    if (!snapshot.empty) {
+                        const loadedProducts = [];
+                        snapshot.forEach(d => loadedProducts.push(d.data()));
+                        loadedProducts.sort((a, b) => Number(a.id) - Number(b.id));
+                        giftProducts.length = 0;
+                        loadedProducts.forEach(item => giftProducts.push(item));
+                        renderGiftCards();
+                        renderAdminProductList();
+                    }
+                }, (err) => {
+                    console.error('상품 실시간 동기화 오류:', err);
+                });
+
+                // 2) 임직원 신청 현황 실시간 구독
+                onSnapshot(empColRef, async (snapshot) => {
+                    if (snapshot.empty && !isInitialSeedDone) {
+                        isInitialSeedDone = true;
+                        for (const emp of employeeDB) {
+                            await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'employees', String(emp.empId)), emp);
+                        }
+                        return;
+                    }
+                    isInitialSeedDone = true;
+                    if (!snapshot.empty) {
+                        const loadedEmployees = [];
+                        snapshot.forEach(d => loadedEmployees.push(d.data()));
+                        loadedEmployees.sort((a, b) => String(a.empId).localeCompare(String(b.empId)));
+                        employeeDB.length = 0;
+                        loadedEmployees.forEach(item => employeeDB.push(item));
+
+                        renderAdminDashboard();
+                        if (currentUserEmpId) {
+                            const activeEmp = employeeDB.find(e => e.empId === currentUserEmpId);
+                            if (activeEmp && activeEmp.applied && !isEditingMode) {
+                                renderCompleteScreen(activeEmp);
+                            }
+                        }
+                    }
+                }, (err) => {
+                    console.error('임직원 실시간 동기화 오류:', err);
+                });
+
+                // 클라우드 저장 헬퍼 노출 및 기존 저장 함수 래핑
+                window.syncEmployeeToCloud = async function(empObj) {
+                    if (!db || !currentCloudUser || !empObj || !empObj.empId) return;
+                    try {
+                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'employees', String(empObj.empId)), empObj);
+                    } catch (err) {
+                        console.error('임직원 데이터 저장 오류:', err);
+                    }
+                };
+
+                window.syncAllEmployeesToCloud = async function() {
+                    if (!db || !currentCloudUser) return;
+                    for (const emp of employeeDB) {
+                        await window.syncEmployeeToCloud(emp);
+                    }
+                };
+
+                window.syncProductToCloud = async function(prodObj) {
+                    if (!db || !currentCloudUser || !prodObj || !prodObj.id) return;
+                    try {
+                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'products', String(prodObj.id)), prodObj);
+                    } catch (err) {
+                        console.error('상품 데이터 저장 오류:', err);
+                    }
+                };
+
+                window.deleteProductFromCloud = async function(prodId) {
+                    if (!db || !currentCloudUser) return;
+                    try {
+                        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'products', String(prodId)));
+                    } catch (err) {
+                        console.error('상품 삭제 오류:', err);
+                    }
+                };
+
+                // 기존 UI 액션에 클라우드 자동 저장 연결
+                const origHandleGiftNext = window.handleGiftNext;
+                window.handleGiftNext = function() {
+                    const wasOptionEdit = isEditingMode === 'option';
+                    origHandleGiftNext();
+                    if (wasOptionEdit && currentUserEmpId) {
+                        const emp = employeeDB.find(e => e.empId === currentUserEmpId);
+                        if (emp) window.syncEmployeeToCloud(emp);
+                    }
+                };
+
+                const origSubmitDeliveryForm = window.submitDeliveryForm;
+                window.submitDeliveryForm = function(event) {
+                    origSubmitDeliveryForm(event);
+                    if (currentUserEmpId) {
+                        const emp = employeeDB.find(e => e.empId === currentUserEmpId);
+                        if (emp) window.syncEmployeeToCloud(emp);
+                    }
+                };
+
+                const origSaveAdminApplicantModal = window.saveAdminApplicantModal;
+                window.saveAdminApplicantModal = function(event) {
+                    const empId = document.getElementById('app-modal-empid').value;
+                    origSaveAdminApplicantModal(event);
+                    const emp = employeeDB.find(e => e.empId === empId);
+                    if (emp) window.syncEmployeeToCloud(emp);
+                };
+
+                const origBulkCloseReception = window.bulkCloseReception;
+                window.bulkCloseReception = function() {
+                    origBulkCloseReception();
+                    window.syncAllEmployeesToCloud();
+                };
+
+                const origSimulateBatchTrackingUpload = window.simulateBatchTrackingUpload;
+                window.simulateBatchTrackingUpload = function() {
+                    origSimulateBatchTrackingUpload();
+                    window.syncAllEmployeesToCloud();
+                };
+
+                const origSimulateEmployeeBatchUpload = window.simulateEmployeeBatchUpload;
+                window.simulateEmployeeBatchUpload = function() {
+                    origSimulateEmployeeBatchUpload();
+                    window.syncAllEmployeesToCloud();
+                };
+
+                const origSaveProductForm = window.saveProductForm;
+                window.saveProductForm = function(event) {
+                    const editId = document.getElementById('prod-edit-id').value;
+                    origSaveProductForm(event);
+                    const targetProd = editId
+                        ? giftProducts.find(p => Number(p.id) === Number(editId))
+                        : giftProducts[giftProducts.length - 1];
+                    if (targetProd) window.syncProductToCloud(targetProd);
+                };
+
+                const origDeleteProduct = window.deleteProduct;
+                window.deleteProduct = function(prodId) {
+                    origDeleteProduct(prodId);
+                    window.deleteProductFromCloud(prodId);
+                };
+
+            } catch (error) {
+                console.error('클라우드 DB 초기화 실패:', error);
+            }
+        }
+
+        initCloudSync();
+    </script>
+</body>
+</html>
