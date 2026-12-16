@@ -1153,23 +1153,7 @@
         </div>
     </div>
 
-    <!-- 8. 대한민국 표준 주소 검색 레이어 모달 (카카오 우편번호 위젯 우선 임베드 + 샌드박스 폴백) -->
-    <div id="postcode-embed-modal" onclick="closePostcodeEmbedOnBackdrop(event)" class="hidden fixed inset-0 z-[70] bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-zinc-200 fade-in flex flex-col max-h-[88vh]">
-            <div class="px-5 py-3.5 bg-zinc-950 text-white flex items-center justify-between shrink-0">
-                <div class="flex items-center gap-2">
-                    <i class="fa-solid fa-location-dot text-[#0078ff]"></i>
-                    <h3 class="text-sm font-extrabold">카카오 우편번호 주소 검색</h3>
-                </div>
-                <button type="button" onclick="closePostcodeEmbed()" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-
-            <!-- 1) 카카오 우편번호 공식 위젯 임베드 영역 -->
-            <div id="kakao-postcode-wrapper" class="flex-1 bg-white overflow-hidden">
-                <div id="kakao-postcode-container" class="w-full h-[440px] bg-zinc-50 flex items-center justify-center text-xs text-zinc-400">
-    <!-- 8. 대한민국 표준 주소 검색 레이어 모달 (샌드박스 완벽 호환 자체 검색기) -->
+    <!-- 8. 대한민국 표준 주소 검색 레이어 모달 (단일 clean 구조) -->
     <div id="postcode-embed-modal" onclick="closePostcodeEmbedOnBackdrop(event)" class="hidden fixed inset-0 z-[70] bg-black/65 backdrop-blur-xs flex items-center justify-center p-4">
         <div class="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl border border-zinc-200 fade-in flex flex-col max-h-[85vh]">
             <div class="px-5 py-3.5 bg-zinc-950 text-white flex items-center justify-between shrink-0">
@@ -1404,12 +1388,76 @@
         let isAdminAuthenticated = false;
         const ADMIN_SECRET_KEY = 'jw2027';
         const ADMIN_ACCESS_PW = 'jw2027!';
-// ... existing code ... -->
+
+        // 대한민국 주요 도로명·지번 표준 주소 데이터
+        const STANDARD_ADDRESS_LIST = [
+            { zonecode: '13840', road: '경기도 과천시 과천대로7길 38 (갈현동, JW과천사옥)', jibun: '경기도 과천시 갈현동 12-1' },
+            { zonecode: '06647', road: '서울특별시 서초구 남부순환로 2477 (서초동, JW타워)', jibun: '서울특별시 서초구 서초동 1424-2' },
+            { zonecode: '06236', road: '서울특별시 강남구 테헤란로 142 (역삼동, 아크플레이스)', jibun: '서울특별시 강남구 역삼동 736-1' },
+            { zonecode: '07326', road: '서울특별시 영등포구 국제금융로 10 (여의도동, 서울국제금융센터)', jibun: '서울특별시 영등포구 여의도동 23' },
+            { zonecode: '04520', road: '서울특별시 중구 세종대로 110 (태평로1가, 서울특별시청)', jibun: '서울특별시 중구 태평로1가 31' },
+            { zonecode: '13494', road: '경기도 성남시 분당구 판교역로 235 (삼평동, 에이치스퀘어 N동)', jibun: '경기도 성남시 분당구 삼평동 681' },
+            { zonecode: '16508', road: '경기도 수원시 영통구 광교중앙로 145 (이의동)', jibun: '경기도 수원시 영통구 이의동 1330' },
+            { zonecode: '21999', road: '인천광역시 연수구 컨벤시아대로 165 (송도동, 포스코타워-송도)', jibun: '인천광역시 연수구 송도동 24-1' },
+            { zonecode: '48058', road: '부산광역시 해운대구 센텀남대로 35 (우동, 신세계백화점 센텀시티점)', jibun: '부산광역시 해운대구 우동 1495' },
+            { zonecode: '35208', road: '대전광역시 서구 둔산대로 100 (만년동)', jibun: '대전광역시 서구 만년동 396' }
+        ];
+
+        // 3. 공통 유틸리티 (토스트 알림 & 휴대폰 번호 자동 포맷팅)
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+
+            const colors = {
+                success: 'bg-zinc-950 text-white border-emerald-500',
+                error: 'bg-rose-600 text-white border-rose-700',
+                warning: 'bg-amber-600 text-white border-amber-700',
+                info: 'bg-zinc-900 text-white border-zinc-700'
+            };
+            const icons = {
+                success: 'fa-circle-check text-emerald-400',
+                error: 'fa-circle-exclamation text-white',
+                warning: 'fa-triangle-exclamation text-amber-200',
+                info: 'fa-circle-info text-[#0078ff]'
+            };
+
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-bold fade-in ${colors[type] || colors.info}`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span>${message}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.25s ease';
+                setTimeout(() => toast.remove(), 250);
+            }, 2800);
+        }
+
+        function formatPhoneNumber(input) {
+            let digits = input.value.replace(/[^0-9]/g, '');
+            if (digits.length > 11) digits = digits.slice(0, 11);
+            if (digits.length <= 3) {
+                input.value = digits;
+            } else if (digits.length <= 7) {
+                input.value = `${digits.slice(0, 3)}-${digits.slice(3)}`;
+            } else {
+                input.value = `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
+            }
+        }
+
+        // 주소 검색 실행 및 결과 렌더링
+        function execDaumPostcode() {
+            openPostcodeEmbed('deliv');
+        }
+
+        function execAdminDaumPostcode() {
+            openPostcodeEmbed('app-modal');
+        }
+
         function openPostcodeEmbed(targetPrefix) {
             currentPostcodeTargetPrefix = targetPrefix || 'deliv';
             isPostcodeCompleted = false;
 
-            // 실제 https:// 도메인에 배포된 환경에서는 카카오 우편번호 공식 팝업 우선 호출
             const isRealHttpDomain = window.location.protocol.startsWith('http') &&
                                      window.location.origin !== 'null' &&
                                      window.self === window.top;
@@ -1424,7 +1472,6 @@
                 return;
             }
 
-            // 미리보기/샌드박스 환경에서는 자체 표준 주소 검색기 실행
             const modal = document.getElementById('postcode-embed-modal');
             const queryInput = document.getElementById('standard-addr-query');
 
@@ -1436,7 +1483,59 @@
                 setTimeout(function() { queryInput.focus(); }, 60);
             }
         }
-// ... existing code ... -->
+
+        function filterStandardAddresses(query) {
+            const container = document.getElementById('standard-addr-results');
+            if (!container) return;
+
+            const q = (query || '').trim().toLowerCase();
+            const matches = STANDARD_ADDRESS_LIST.filter(item =>
+                !q ||
+                item.zonecode.includes(q) ||
+                item.road.toLowerCase().includes(q) ||
+                item.jibun.toLowerCase().includes(q)
+            );
+
+            if (matches.length === 0) {
+                container.innerHTML = `<div class="p-8 text-center text-xs text-zinc-400">검색된 주소가 없습니다. (예: 과천대로, 테헤란로, 남부순환로)</div>`;
+                return;
+            }
+
+            container.innerHTML = matches.map(item => `
+                <button type="button" onclick="applySelectedAddress('${item.zonecode}', '${item.road.replace(/'/g, "\\'")}')"
+                    class="w-full text-left p-4 hover:bg-blue-50/60 transition flex flex-col gap-1.5">
+                    <div class="flex items-center gap-2">
+                        <span class="px-2 py-0.5 rounded bg-zinc-900 text-white text-[11px] font-extrabold">${item.zonecode}</span>
+                        <span class="text-[11px] font-bold text-[#0078ff]">도로명</span>
+                    </div>
+                    <p class="text-xs sm:text-sm font-bold text-zinc-900">${item.road}</p>
+                    <p class="text-[11px] text-zinc-500"><span class="inline-block px-1.5 py-0.2 bg-zinc-100 rounded text-zinc-600 mr-1">지번</span>${item.jibun}</p>
+                </button>
+            `).join('');
+        }
+
+        function applySelectedAddress(zonecode, address) {
+            isPostcodeCompleted = true;
+            const zipEl = document.getElementById(`${currentPostcodeTargetPrefix}-zipcode`);
+            const addr1El = document.getElementById(`${currentPostcodeTargetPrefix}-addr1`);
+            const addr2El = document.getElementById(`${currentPostcodeTargetPrefix}-addr2`);
+
+            if (zipEl) zipEl.value = zonecode || '';
+            if (addr1El) addr1El.value = address || '';
+
+            closePostcodeEmbed();
+            showToast('우편번호와 기본주소가 자동 입력되었습니다.', 'success');
+
+            if (addr2El) {
+                setTimeout(() => addr2El.focus(), 80);
+            }
+        }
+
+        function closePostcodeEmbed() {
+            const modal = document.getElementById('postcode-embed-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+
         function closePostcodeEmbedOnBackdrop(event) {
             if (event.target.id === 'postcode-embed-modal') {
                 closePostcodeEmbed();
